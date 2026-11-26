@@ -1,0 +1,88 @@
+# data/: ignore everything except fixtures and the event catalogue
+data/*
+!data/fixtures/
+!data/fixtures/**
+!data/events.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+.next/
+.nuxt/
+.vite/
+.turbo/
+.parcel-cache/
+frontend/dist/
+frontend/build/
+coverage/
+
+# Caches
+.cache/
+*.tmp
+*.log
+logs/
+
+# Scientific data formats (never commit large data)
+*.nc
+*.nc4
+*.zarr/
+*.h5
+*.hdf5
+*.grib
+*.grib2
+*.npy
+*.npz
+# Fixtures may still hold small samples:
+!data/fixtures/**
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# NASA Earthdata credentials
+.netrc
+_netrc
+.urs_cookies
+.dods_cookies
+
+# Docker
+docker-compose.override.yml
+
+# IDE / editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.iml
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
