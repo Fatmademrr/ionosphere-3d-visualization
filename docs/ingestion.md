@@ -82,3 +82,51 @@ Unit tests use a fake session and a local HTTP server. The real CDDIS download, 
 the command once on a machine with an account and fix `PRODUCT_PREFIX` if the listing differs.
 
 Dependency for A2: `requests`.
+
+## MIT Haystack MAPGPS via Madrigal (issue D6)
+
+Source name `madrigal-mapgps`, product `vtec-1deg`: global VTEC in 1 x 1 degree bins every 5 minutes with an error
+estimate per bin (Madrigal instrument code 8000 on <http://cedar.openmadrigal.org>; the gridded files are the `gps*`
+files, the much larger `los*` files are slant data and are not used). Bins without observations are never filled
+by a model: they stay `NaN` in `vtec` and `vtec_sigma`.
+
+### Access
+
+1. `pip install madrigalWeb h5py` (backend dependencies for A2: `h5py`; optional extra `madrigalWeb`).
+2. Madrigal logs every download with name, e-mail and affiliation. Provide them (not secret, but personal; never logged):
+   `MADRIGAL_USER_FULLNAME`, `MADRIGAL_USER_EMAIL`, `MADRIGAL_USER_AFFILIATION`.
+3. `python -m ionolander ingest --source madrigal-mapgps --event storm-2015-03`
+
+For each day the downloader lists the experiments of instrument 8000, keeps the default `gps*` files, prefers a
+`final` file over `preliminary`, downloads it as HDF5, checks it is real HDF5 and archives it. Transient errors are
+retried 3 times (2 s, 4 s). Publications using the data must include Madrigal's acknowledgement text; ask the
+Haystack GPS PI as the provider requests.
+
+### Provenance
+
+The manifest `extra` records the remote file name, `status` (final/preliminary), experiment id, `access_notes` and
+`retrieval_lag_hours` (age of the day's data at download time). The provider states no publication delay, so the
+dataset attribute `publication_delay_hours` is left unset; the real delay is to be measured in B3 and entered there.
+The adapter copies source, product, retrieval time, status and access notes into the dataset attributes.
+
+### If access is blocked (fallback)
+
+`AccessBlockedError` is raised (per day; the CLI continues with the other days and exits with code 1) when
+Madrigal cannot be reached after retries or the user identity is missing. Document the failure in the B3 inventory
+and use the DLR IMPC maps (issue D7) as the second product; no other component depends on MAPGPS being present.
+
+### Reading
+
+```python
+from ionolander.ingest.madrigal import MapGpsAdapter
+ds = MapGpsAdapter().read(paths, archive=archive)   # dims (time, lat, lon); lat ascending, lon -180..180
+```
+
+### Verification status
+
+The `madrigalWeb` calls (`getExperiments`, `getExperimentFiles`, `downloadFile`) were checked against the
+madrigalWeb 3.3.8 source, but no real download was possible from the development environment. The tests use a
+fake client and synthetic HDF5 files built from the **assumed** layout `Data/Array Layout/{timestamps,gdlat,glon}`
+and `2D Parameters/{tec,dtec}` (axis order is detected from the array lengths). Before relying on it, download one
+real file and run `MapGpsAdapter().read` on it; if the layout differs, only `_read_one` and the `LAYOUT` constant
+need changing. Replace the synthetic fixture in `tests/test_madrigal.py` with a trimmed real file (< 1 MB) then.
