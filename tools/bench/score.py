@@ -31,14 +31,18 @@ def compute(data: dict) -> list[dict]:
         if not known:
             raise ValueError(f"{option}: no scores at all")
         total = sum(weights[c] * scores[c] for c in known) / sum(known.values())
-        results.append({"option": option, "total": total, "provisional": bool(unknown), "missing": unknown})
+        results.append(
+            {"option": option, "total": total, "provisional": bool(unknown), "missing": unknown}
+        )
     return sorted(results, key=lambda r: r["total"], reverse=True)
 
 
 def render(results: list[dict]) -> str:
     lines = ["| Rank | Option | Weighted score (0-5) | Status |", "| --- | --- | --- | --- |"]
     for i, r in enumerate(results, 1):
-        status = "provisional, missing: " + ", ".join(r["missing"]) if r["provisional"] else "complete"
+        status = (
+            "provisional, missing: " + ", ".join(r["missing"]) if r["provisional"] else "complete"
+        )
         lines.append(f"| {i} | {r['option']} | {r['total']:.2f} | {status} |")
     return "\n".join(lines)
 

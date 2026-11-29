@@ -36,5 +36,7 @@ Scores live in [client-technology-scores.json](client-technology-scores.json); r
 | Maintenance and ecosystem | 0.10 | Releases, docs and community over the project and after handover. |
 | Accessibility and testability | 0.05 | Keyboard/screen-reader fallbacks and automated tests (see S10+S11). |
 
+Initial result: Three.js 3.69, CesiumJS 3.46, Unity WebGL 2.77 (provisional, two criteria unmeasured).
+
 Qualitative scores (volume support, geospatial fit, familiarity, ecosystem, accessibility) are initial judgements by the
 author and must be reviewed by the team; measured criteria stay `null` until C5 results exist.

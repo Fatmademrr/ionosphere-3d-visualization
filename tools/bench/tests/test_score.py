@@ -8,7 +8,10 @@ import score
 
 
 def test_ranking_and_totals():
-    data = {"criteria": {"a": 0.5, "b": 0.5}, "scores": {"x": {"a": 4, "b": 2}, "y": {"a": 5, "b": 4}}}
+    data = {
+        "criteria": {"a": 0.5, "b": 0.5},
+        "scores": {"x": {"a": 4, "b": 2}, "y": {"a": 5, "b": 4}},
+    }
     res = score.compute(data)
     assert [r["option"] for r in res] == ["y", "x"]
     assert res[0]["total"] == pytest.approx(4.5) and not res[0]["provisional"]
