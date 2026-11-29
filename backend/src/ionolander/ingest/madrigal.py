@@ -34,6 +34,7 @@ from ionolander.ingest.adapter import (
     Provenance,
 )
 from ionolander.ingest.archive import ManifestEntry, RawArchive
+from ionolander.ingest.dataset import register_adapter
 from ionolander.ingest.registry import DownloadError, NotAvailableError, register_source
 
 log = logging.getLogger("ionolander.ingest.madrigal")
@@ -380,3 +381,4 @@ def _orient(
 
 
 register_source(SOURCE, MadrigalDownloader)
+register_adapter(SOURCE, MapGpsAdapter)

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ionolander.cli import register_command
 from ionolander.events import get_event
-from ionolander.ingest import registry
+from ionolander.ingest import dataset, registry
 from ionolander.ingest.archive import RawArchive
 
 log = logging.getLogger("ionolander.ingest")
@@ -84,3 +84,48 @@ def run_verify(args: argparse.Namespace) -> int:
 
 register_command("ingest", _configure_ingest, run_ingest)
 register_command("verify-archive", _configure_verify, run_verify)
+
+
+def default_processed_root() -> Path:
+    """``$IONOLANDER_DATA_DIR/processed`` if set, else ``./data/processed``."""
+    return Path(os.environ.get("IONOLANDER_DATA_DIR", "data")) / "processed"
+
+
+def _configure_build(parser: argparse.ArgumentParser) -> None:
+    parser.description = (
+        "Convert archived raw files into a validated unified dataset plus report (issue D9)."
+    )
+    parser.add_argument("--source", required=True)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--event")
+    group.add_argument("--date", type=date.fromisoformat, action="append")
+    parser.add_argument("--product")
+    parser.add_argument("--format", choices=["netcdf", "zarr"], default="netcdf")
+    parser.add_argument("--archive-root", type=Path, default=None)
+    parser.add_argument("--processed-root", type=Path, default=None)
+
+
+def run_build(args: argparse.Namespace) -> int:
+    registry.load_builtin_sources()
+    try:
+        days = get_event(args.event).dates() if args.event else sorted(set(args.date))
+        written = dataset.build_event_dataset(
+            RawArchive(args.archive_root or default_archive_root()),
+            args.source,
+            days,
+            args.processed_root or default_processed_root(),
+            event_id=args.event,
+            product=args.product,
+            fmt=args.format,
+        )
+    except (KeyError, FileNotFoundError) as exc:
+        log.error("%s", exc.args[0])
+        return 2
+    except dataset.SchemaError as exc:
+        log.error("%s", exc)
+        return 1
+    log.info("wrote %s (report: %s)", written.path, written.report_markdown)
+    return 0
+
+
+register_command("build-dataset", _configure_build, run_build)

@@ -130,3 +130,36 @@ fake client and synthetic HDF5 files built from the **assumed** layout `Data/Arr
 and `2D Parameters/{tec,dtec}` (axis order is detected from the array lengths). Before relying on it, download one
 real file and run `MapGpsAdapter().read` on it; if the layout differs, only `_read_one` and the `LAYOUT` constant
 need changing. Replace the synthetic fixture in `tests/test_madrigal.py` with a trimmed real file (< 1 MB) then.
+
+## Unified dataset writer and validator (issue D9)
+
+`ionolander.ingest.dataset` is the single gate between source adapters and processing (S4).
+
+**Schema** (declared in `ingest/adapter.py`, placeholder for D1): dims `(time, lat, lon)`, variable `vtec` (TECU),
+optional `vtec_sigma` (TECU, NaN where the source gives no error), `lat` in degrees north (-90..90, ascending),
+`lon` in degrees east (-180..<180, ascending), `time` as datetime64 (UTC, ascending, unique), global attributes
+`title, source, product, retrieved_at, source_files, Conventions` (CF-1.x) and optionally `version`,
+`publication_delay_hours`, `access_notes`. Missing cells are NaN, never a fill value or model value.
+
+`validate(ds)` returns every problem at once; `validate_or_raise` raises `SchemaError`. Default plausible
+ranges: vtec -5..500 TECU, sigma 0..500 TECU (`Ranges`; tune after real data is seen).
+
+```bash
+python -m ionolander build-dataset --source madrigal-mapgps --event storm-2015-03 [--format zarr]
+```
+
+Output: `data/processed/<event|adhoc>/<source>__<product>__<start>_<end>.nc` (or `.zarr`) with
+`<name>.report.json` and `<name>.report.md` (epochs, cadence, gaps, missing share, empty epochs, VTEC min/mean/max,
+sigma coverage, source files and versions, retrieval time). Invalid datasets are rejected before anything is written;
+files are written atomically (temporary name then rename). NetCDF uses zlib level 4 and float32.
+
+Adapters register with `register_adapter(source, factory)`; the MAPGPS adapter already does.
+
+### Integration points
+
+- **D1:** schema constants and the adapter protocol come from the placeholder `adapter.py`.
+- **D4 (IONEX):** register its adapter with `register_adapter("igs-gim", IonexAdapter)` and add a real fixture; the
+  skipped test `test_dataset_ionex_integration.py` then turns on.
+- **D7 (IMPC):** same pattern.
+- **E1/E2:** read the written file with `read_unified(path)`.
+- **Backend dependencies for A2:** `numpy`, `xarray`, `netCDF4`, `zarr`, `h5py`, `requests`; optional `madrigalWeb`.
