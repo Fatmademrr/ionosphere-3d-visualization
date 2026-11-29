@@ -1,0 +1,86 @@
+"""``ionolander ingest`` and ``ionolander verify-archive`` (issue D2)."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+from datetime import date
+from pathlib import Path
+
+from ionolander.cli import register_command
+from ionolander.events import get_event
+from ionolander.ingest import registry
+from ionolander.ingest.archive import RawArchive
+
+log = logging.getLogger("ionolander.ingest")
+
+
+def default_archive_root() -> Path:
+    """``$IONOLANDER_DATA_DIR/raw`` if set, else ``./data/raw``."""
+    return Path(os.environ.get("IONOLANDER_DATA_DIR", "data")) / "raw"
+
+
+def _configure_ingest(parser: argparse.ArgumentParser) -> None:
+    parser.description = "Download raw source files for an event into the raw archive."
+    parser.add_argument("--source", required=True, help="source name, e.g. igs-gim")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--event", help="event id from the event catalogue")
+    group.add_argument(
+        "--date", type=date.fromisoformat, action="append", help="ISO date (repeatable)"
+    )
+    parser.add_argument("--product", help="source-specific product, e.g. final or rapid")
+    parser.add_argument("--archive-root", type=Path, default=None, help="default: data/raw")
+
+
+def run_ingest(args: argparse.Namespace) -> int:
+    registry.load_builtin_sources()
+    try:
+        downloader = registry.get_downloader(args.source)
+        days = get_event(args.event).dates() if args.event else sorted(set(args.date))
+    except KeyError as exc:
+        log.error("%s", exc.args[0])
+        return 2
+
+    archive = RawArchive(args.archive_root or default_archive_root())
+    stored = skipped = failed = 0
+    for day in days:
+        try:
+            before = {e.path for e in archive.entries()}
+            entries = downloader.download(day, archive, product=args.product)
+        except registry.NotAvailableError as exc:
+            log.warning("%s: not available (%s)", day, exc)
+            failed += 1
+            continue
+        except registry.DownloadError as exc:
+            log.error("%s: download failed (%s)", day, exc)
+            failed += 1
+            continue
+        for entry in entries:
+            if entry.path in before:
+                skipped += 1
+                log.info("%s: already archived", entry.path)
+            else:
+                stored += 1
+                log.info("%s: stored (%d bytes)", entry.path, entry.size)
+
+    log.info("done: %d stored, %d already archived, %d failed", stored, skipped, failed)
+    return 1 if failed else 0
+
+
+def _configure_verify(parser: argparse.ArgumentParser) -> None:
+    parser.description = "Re-hash every archived file and compare with the manifest."
+    parser.add_argument("--archive-root", type=Path, default=None)
+
+
+def run_verify(args: argparse.Namespace) -> int:
+    archive = RawArchive(args.archive_root or default_archive_root())
+    problems = archive.verify()
+    for problem in problems:
+        log.error("%s", problem)
+    log.info("verified %d files, %d problems", len(archive.entries()), len(problems))
+    return 1 if problems else 0
+
+
+register_command("ingest", _configure_ingest, run_ingest)
+register_command("verify-archive", _configure_verify, run_verify)
