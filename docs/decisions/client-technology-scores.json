@@ -1,0 +1,25 @@
+{
+  "criteria": {
+    "rendering_performance": 0.25,
+    "volume_rendering_support": 0.20,
+    "geospatial_fit": 0.15,
+    "team_familiarity": 0.15,
+    "bundle_size_and_load": 0.10,
+    "maintenance_and_ecosystem": 0.10,
+    "accessibility_and_testability": 0.05
+  },
+  "scores": {
+    "CesiumJS": {
+      "rendering_performance": null, "volume_rendering_support": 2, "geospatial_fit": 5, "team_familiarity": 3,
+      "bundle_size_and_load": null, "maintenance_and_ecosystem": 5, "accessibility_and_testability": 3
+    },
+    "Three.js": {
+      "rendering_performance": null, "volume_rendering_support": 4, "geospatial_fit": 2, "team_familiarity": 4,
+      "bundle_size_and_load": null, "maintenance_and_ecosystem": 5, "accessibility_and_testability": 4
+    },
+    "Unity WebGL": {
+      "rendering_performance": null, "volume_rendering_support": 4, "geospatial_fit": 2, "team_familiarity": 2,
+      "bundle_size_and_load": null, "maintenance_and_ecosystem": 3, "accessibility_and_testability": 2
+    }
+  }
+}
