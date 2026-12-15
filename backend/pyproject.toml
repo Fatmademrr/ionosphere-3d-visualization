@@ -16,6 +16,8 @@ dependencies = [
     "xarray>=2026.12",
     "netCDF4>=1.7.5,<2",
     "zarr>=3.4,<4",
+    "h5py>=3.16,<4",
+    "requests>=2.34,<3",
     "httpx>=0.29,<0.30",
     "fastapi>=0.168,<0.169",
     "uvicorn[standard]>=0.56,<0.57",
@@ -25,6 +27,8 @@ dependencies = [
 # CUDA GPU acceleration (NVIDIA GPU + CUDA 12.x driver, Linux/Windows only).
 # Without it, every compute function falls back to NumPy on the CPU.
 gpu = ["cupy-cuda12x>=14.2,<15"]
+# Madrigal Python API client for MAPGPS access (see docs/ingestion.md).
+madrigal = ["madrigalWeb>=3.3,<4"]
 dev = [
     "pytest>=9.2,<10",
     "pytest-cov>=7.1,<8",
@@ -56,6 +60,10 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "NPY", "RUF"]
+ignore = [
+    "E501",  # long lines: code length is enforced by ruff format; long strings and comments are allowed
+    "N818",  # exception names without an "Error" suffix (e.g. ChecksumMismatch)
+]
 
 [tool.ruff.format]
 quote-style = "double"

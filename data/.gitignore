@@ -1,0 +1,4 @@
+# Raw and processed data are never committed.
+*
+!.gitignore
+!README.md
