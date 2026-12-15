@@ -4,7 +4,7 @@ Two GitHub Actions workflows run on every pull request and on pushes to `main`.
 
 | Workflow | File | Steps |
 | --- | --- | --- |
-| Backend CI | `.github/workflows/backend.yml` | `pip install -e ".[dev]"`, `ruff check`, `ruff format --check`, `pytest --cov` on Python 3.11 and 3.12 |
+| Backend CI | `.github/workflows/backend.yml` | `pip install -e ".[dev]"`, `ruff check`, `ruff format --check`, `pytest --cov` on Python 3.12 and 3.13 |
 | Frontend CI | `.github/workflows/frontend.yml` | `npm ci`, lint, Prettier check, type-check, Vitest, build (Node 22) |
 
 pip and npm downloads are cached. Concurrent runs for the same branch are cancelled.
@@ -21,8 +21,8 @@ pip and npm downloads are cached. Concurrent runs for the same branch are cancel
 
 Settings > Branches > branch protection rule for `main` > **Require status checks to pass before merging**, then select:
 
-- `lint + test (Python 3.11)`
 - `lint + test (Python 3.12)`
+- `lint + test (Python 3.13)`
 - `lint + type-check + test + build`
 
 Run each workflow once first; GitHub lists a check only after it has run. Branch protection itself is issue A5.
