@@ -1,0 +1,147 @@
+# IONOLANDER event catalogue (issue #10).
+#
+# Read by ionolander.events.load_catalogue(); used by `ionolander ingest --event <id>`,
+# `ionolander build-dataset --event <id>` and `ionolander events`.
+# Why each event was chosen, the selection criteria and the known gaps: docs/events.md.
+#
+# Fields
+#   id, name      stable identifier and display name
+#   type          quiet | storm
+#   start, end    UTC dates, inclusive (00:00 UT on start to 24:00 UT on end)
+#   pair          id of the matching quiet day or storm
+#   indices       daily summary per date (informational; not read by the code):
+#                   kp_max  maximum 3-hourly Kp (GFZ, definitive; 7.667 = 8-, 8.667 = 9-)
+#                   ap      daily Ap (GFZ, definitive)
+#                   dst_min minimum hourly Dst in nT (WDC Kyoto; status per event)
+#                   f107    observed F10.7 in sfu (GFZ file, from NRCan/DRAO)
+#                   qd      rank in GFZ's international quietest (Q1-Q10) / most disturbed (D1-D5) days
+#   products      per source: available (data exist for every day), ingestible (our adapter can
+#                 download and read them today), note
+#
+# Index sources (retrieved 2026-12-15):
+#   Kp, Ap, F10.7, Q/D days: GFZ Potsdam, CC BY 4.0, doi:10.5880/Kp.0001 (Matzka et al., 2021)
+#   Dst: WDC for Geomagnetism, Kyoto, doi:10.17593/14515-74000 (non-commercial use; see docs/data-sources.md)
+
+version: 1
+
+events:
+  - id: quiet-2015-03
+    name: Quiet reference before the St. Patrick's Day storm
+    type: quiet
+    start: 2015-03-10
+    end: 2015-03-10
+    pair: storm-2015-03
+    indices:
+      dst_status: final
+      days:
+        2015-03-10: {kp_max: 1.667, ap: 4, dst_min: -8, f107: 120.9, qd: Q1}
+    products:
+      igs-gim:
+        available: true
+        ingestible: false
+        note: Final GIM exists only under the legacy short name igsg0690.15i.Z (Unix compress);
+          the CDDIS adapter supports long names and gzip only.
+      madrigal-mapgps:
+        available: true
+        ingestible: true
+        note: Default (category 1) final file gps150310g.002.hdf5, kindat 3500 (TEC binned
+          1 x 1 deg x 5 min).
+      dlr-impc:
+        available: null
+        ingestible: false
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+    notes: >
+      Quietest day of March 2015 (GFZ Q1), seven days before the storm, with similar solar flux
+      (F10.7 120.9 vs 114 sfu on the storm days). One M5.1 flare (peak 03:24 UT) can briefly raise
+      dayside TEC.
+
+  - id: storm-2015-03
+    name: St. Patrick's Day storm
+    type: storm
+    start: 2015-03-17
+    end: 2015-03-18
+    pair: quiet-2015-03
+    indices:
+      dst_status: final
+      days:
+        2015-03-17: {kp_max: 7.667, ap: 108, dst_min: -234, f107: 114.3, qd: D1}
+        2015-03-18: {kp_max: 6.0, ap: 47, dst_min: -200, f107: 114.8, qd: D2}
+    products:
+      igs-gim:
+        available: true
+        ingestible: false
+        note: Final GIMs exist only under legacy short names igsg0760.15i.Z and igsg0770.15i.Z
+          (Unix compress); the CDDIS adapter supports long names and gzip only.
+      madrigal-mapgps:
+        available: true
+        ingestible: true
+        note: Default (category 1) final files gps150317g.004.hdf5 and gps150318g.003.hdf5,
+          kindat 3500 (TEC binned 1 x 1 deg x 5 min).
+      dlr-impc:
+        available: null
+        ingestible: false
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+    notes: >
+      Strongest storm of solar cycle 24 and one of the most studied ionospheric storms. Kp rose from
+      03-06 UT on 17 March and reached 8- after 12 UT (main phase); 18 March is the early recovery; both are the two most disturbed days of
+      the month (GFZ D1, D2). Ingesting the IGS GIM needs legacy-name support in the CDDIS adapter.
+
+  - id: quiet-2024-05
+    name: Quiet reference before the May 2024 storm
+    type: quiet
+    start: 2024-05-09
+    end: 2024-05-09
+    pair: storm-2024-05
+    indices:
+      dst_status: provisional
+      days:
+        2024-05-09: {kp_max: 2.333, ap: 5, dst_min: 13, f107: 233.2, qd: Q3}
+    products:
+      igs-gim:
+        available: true
+        ingestible: true
+        note: IGS0OPSFIN_20241300000_01D_02H_GIM.INX.gz (final) and the rapid solution exist.
+      madrigal-mapgps:
+        available: true
+        ingestible: true
+        note: Default (category 1) final file gps240509g.002.hdf5, kindat 3500 (TEC binned
+          1 x 1 deg x 5 min).
+      dlr-impc:
+        available: null
+        ingestible: false
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+    notes: >
+      Third quietest day of May 2024 (GFZ Q3) and the last quiet day before the storm, with similar
+      solar flux (F10.7 233 vs 214-223 sfu on the storm days). The storm's source region was already
+      flaring: X2.2 (peak 09:13 UT) and X1.1 (peak 17:44 UT) plus several M-class flares can
+      briefly raise dayside TEC.
+
+  - id: storm-2024-05
+    name: May 2024 extreme storm (G5)
+    type: storm
+    start: 2024-05-10
+    end: 2024-05-11
+    pair: quiet-2024-05
+    indices:
+      dst_status: provisional
+      days:
+        2024-05-10: {kp_max: 8.667, ap: 105, dst_min: -339, f107: 223.4, qd: D2}
+        2024-05-11: {kp_max: 9.0, ap: 271, dst_min: -406, f107: 213.7, qd: D1}
+    products:
+      igs-gim:
+        available: true
+        ingestible: true
+        note: IGS0OPSFIN_2024131... and IGS0OPSFIN_2024132... (final) and the rapid solutions exist.
+      madrigal-mapgps:
+        available: true
+        ingestible: true
+        note: Default (category 1) final files gps240510g.003.hdf5 and gps240511g.003.hdf5,
+          kindat 3500 (TEC binned 1 x 1 deg x 5 min).
+      dlr-impc:
+        available: null
+        ingestible: false
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+    notes: >
+      Strongest storm since 2003 (Kp 9, Dst about -400 nT). Kp rose from 2 to 8- in the 15-18 UT
+      interval of 10 May and stayed between 8- and 9 throughout 11 May; 12-13 May (GFZ D3, D5) are the recovery and can be added if the
+      recovery phase is needed.

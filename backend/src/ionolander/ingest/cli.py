@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from ionolander.cli import register_command
-from ionolander.events import get_event
+from ionolander.events import CatalogueError, get_event, load_catalogue
 from ionolander.ingest import dataset, registry
 from ionolander.ingest.archive import RawArchive
 
@@ -38,7 +38,7 @@ def run_ingest(args: argparse.Namespace) -> int:
     try:
         downloader = registry.get_downloader(args.source)
         days = get_event(args.event).dates() if args.event else sorted(set(args.date))
-    except KeyError as exc:
+    except (KeyError, FileNotFoundError, CatalogueError) as exc:
         log.error("%s", exc.args[0])
         return 2
 
@@ -118,7 +118,7 @@ def run_build(args: argparse.Namespace) -> int:
             product=args.product,
             fmt=args.format,
         )
-    except (KeyError, FileNotFoundError) as exc:
+    except (KeyError, FileNotFoundError, CatalogueError) as exc:
         log.error("%s", exc.args[0])
         return 2
     except dataset.SchemaError as exc:
@@ -129,3 +129,28 @@ def run_build(args: argparse.Namespace) -> int:
 
 
 register_command("build-dataset", _configure_build, run_build)
+
+
+def _configure_events(parser: argparse.ArgumentParser) -> None:
+    parser.description = "List the events in the event catalogue (data/events.yaml)."
+
+
+def run_events(args: argparse.Namespace) -> int:
+    try:
+        catalogue = load_catalogue()
+    except (FileNotFoundError, CatalogueError) as exc:
+        log.error("%s", exc.args[0])
+        return 2
+    for event in sorted(catalogue.values(), key=lambda e: (e.start, e.id)):
+        span = str(event.start) if event.start == event.end else f"{event.start} .. {event.end}"
+        sources = ", ".join(
+            name + ("" if cov.ingestible is not False else " (not ingestible yet)")
+            for name, cov in event.products.items()
+            if cov.available
+        )
+        print(f"{event.id:16} {event.type:6} {span:24} {event.name}")
+        print(f"{'':16} {'':6} pair: {event.pair or '-'}; data: {sources or 'not verified'}")
+    return 0
+
+
+register_command("events", _configure_events, run_events)
