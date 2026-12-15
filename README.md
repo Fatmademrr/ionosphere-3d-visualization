@@ -74,7 +74,8 @@ Details: [frontend/README.md](frontend/README.md).
 **Data:** downloading archived products needs a free NASA Earthdata account. See [docs/ingestion.md](docs/ingestion.md), for example:
 
 ```bash
-python -m ionolander ingest --source igs-gim --event storm-2015-03
+python -m ionolander events                                       # list the catalogued events
+python -m ionolander ingest --source igs-gim --event storm-2024-05
 ```
 
 **Running the full system** (API and client together, Docker Compose): to be added, see issue #6.
@@ -84,6 +85,7 @@ python -m ionolander ingest --source igs-gim --event storm-2015-03
 | Topic | Document |
 |---|---|
 | Users and use cases | [docs/requirements/use-cases.md](docs/requirements/use-cases.md) |
+| Archived events (quiet days and storms) | [docs/events.md](docs/events.md), catalogue in [data/events.yaml](data/events.yaml) |
 | Data sources (latency, access, licence) | [docs/data-sources.md](docs/data-sources.md) |
 | Data ingestion and the raw archive | [docs/ingestion.md](docs/ingestion.md) |
 | Client technology decision | [docs/decisions/ADR-0001-client-technology.md](docs/decisions/ADR-0001-client-technology.md) |

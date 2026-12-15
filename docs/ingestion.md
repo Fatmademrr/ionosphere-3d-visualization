@@ -15,7 +15,7 @@ Storing identical content again does nothing; different content under the same n
 `ChecksumMismatch` (raw data is never overwritten).
 
 ```bash
-python -m ionolander ingest --source igs-gim --event storm-2015-03     # whole event
+python -m ionolander ingest --source igs-gim --event storm-2024-05     # whole event; list ids with: ionolander events
 python -m ionolander ingest --source igs-gim --date 2015-03-17 --product rapid
 python -m ionolander verify-archive                                    # re-hash everything
 ```
@@ -51,7 +51,7 @@ archived (so a rapid file is kept until you explicitly ask for `--product final`
    - environment variables `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD`, or
    - `~/.netrc` containing `machine urs.earthdata.nasa.gov login <user> password <pass>` with `chmod 600 ~/.netrc`
      (on Windows `_netrc`, or point the `NETRC` variable at the file).
-4. Run `python -m ionolander ingest --source igs-gim --event storm-2015-03`.
+4. Run `python -m ionolander ingest --source igs-gim --event storm-2024-05`.
 
 Credentials are sent only to `urs.earthdata.nasa.gov`, are hidden from `repr()`, error messages and logs.
 
