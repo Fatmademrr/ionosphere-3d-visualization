@@ -2,3 +2,7 @@
 *
 !.gitignore
 !README.md
+# Exceptions: small test samples and the event catalogue (see the root .gitignore).
+!fixtures/
+!fixtures/**
+!events.yaml
