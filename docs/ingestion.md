@@ -22,8 +22,8 @@ python -m ionolander verify-archive                                    # re-hash
 
 Exit codes: 0 success, 1 some days failed or the archive is damaged, 2 bad arguments (unknown source or event).
 Failures and missing files are logged per day; the remaining days are still processed.
-Once `pyproject.toml` (A2) defines `[project.scripts] ionolander = "ionolander.cli:main"`, the same commands
-work as `ionolander ingest ...`.
+After `pip install -e "backend[dev]"` the same commands also work as `ionolander ingest ...` (console script
+defined in `backend/pyproject.toml`).
 
 ### Adding a source
 

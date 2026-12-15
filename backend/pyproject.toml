@@ -23,6 +23,9 @@ dependencies = [
     "uvicorn[standard]>=0.56,<0.57",
 ]
 
+[project.scripts]
+ionolander = "ionolander.cli:main"
+
 [project.optional-dependencies]
 # CUDA GPU acceleration (NVIDIA GPU + CUDA 12.x driver, Linux/Windows only).
 # Without it, every compute function falls back to NumPy on the CPU.

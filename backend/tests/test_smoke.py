@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from importlib.metadata import entry_points
+
 import numpy as np
 import pytest
 
@@ -28,6 +30,11 @@ def test_core_dependencies_import() -> None:
     import uvicorn  # noqa: F401
     import xarray  # noqa: F401
     import zarr  # noqa: F401
+
+
+def test_console_script_registered() -> None:
+    (script,) = entry_points(group="console_scripts", name="ionolander")
+    assert script.value == "ionolander.cli:main"
 
 
 def test_cpu_backend(monkeypatch: pytest.MonkeyPatch) -> None:
