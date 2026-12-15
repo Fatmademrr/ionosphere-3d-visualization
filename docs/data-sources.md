@@ -50,7 +50,14 @@ the proposal's core versus future split).
 
 ## Follow-up issues to open
 
+- IGS GIM before late 2022 uses legacy short names compressed with Unix `compress`, e.g. `igsg0760.15i.Z` for
+  2015-03-17 (checked on the ESA GSSC mirror, 2026-12-15). The CDDIS adapter (D3) builds only long names and
+  `compression.py` rejects `.Z`, so the 2015 events in `data/events.yaml` cannot be ingested yet. The rapid
+  long name `IGS0OPSRAP_<YYYY><DDD>0000_01D_02H_GIM.INX.gz` is confirmed for 2024. See `docs/events.md`.
 - Madrigal access fallback (D6 already raises `AccessBlockedError`): confirm one real download works.
+- Madrigal day queries overlap: asking for 2024-05-10 also returned the 09may24 experiment, which ends at
+  2024-05-10 00:00 UT. `MadrigalWebClient.list_vtec_files` collects files from every returned experiment, so check
+  that a day's download does not also pull the previous day's file (D6).
 - IMPC historical access (D7 blocker until item 3 is answered).
 - Licence review for redistribution of processed data before any public deployment.
 
