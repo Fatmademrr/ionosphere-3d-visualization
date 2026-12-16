@@ -27,6 +27,7 @@ import xarray as xr
 
 from ionolander.ingest.adapter import (
     DIMS,
+    QUALITY_FLAGS,
     REQUIRED_ATTRS,
     SIGMA_VAR,
     VTEC_UNITS,
@@ -71,7 +72,7 @@ def validate(ds: xr.Dataset, ranges: Ranges = DEFAULT_RANGES) -> list[str]:
     extra = set(ds.data_vars) - {VTEC_VAR, SIGMA_VAR}
     if extra:
         problems.append(
-            f"unexpected variables {sorted(extra)}; the unified schema has only vtec/vtec_sigma"
+            f"unexpected variables {sorted(str(v) for v in extra)}; the unified schema has only vtec/vtec_sigma"
         )
 
     problems += _check_coordinates(ds)
@@ -125,6 +126,15 @@ def _check_attributes(ds: xr.Dataset) -> list[str]:
             problems.append(f"missing global attribute {key!r} (provenance/CF)")
     if "Conventions" in ds.attrs and not str(ds.attrs["Conventions"]).startswith("CF-"):
         problems.append(f"Conventions must start with 'CF-', got {ds.attrs['Conventions']!r}")
+    flag = ds.attrs.get("quality_flag")
+    if flag is not None and str(flag) not in QUALITY_FLAGS:
+        problems.append(f"quality_flag must be one of {', '.join(QUALITY_FLAGS)}, got {flag!r}")
+    files = [f for f in str(ds.attrs.get("source_files", "")).split(",") if f]
+    sums = [s for s in str(ds.attrs.get("source_sha256", "")).split(",") if s]
+    if sums and len(sums) != len(files):
+        problems.append(f"source_sha256 lists {len(sums)} checksums for {len(files)} source files")
+    if any(len(s) != 64 or any(c not in "0123456789abcdef" for c in s) for s in sums):
+        problems.append("source_sha256 must hold lowercase hexadecimal SHA-256 digests")
     for name in (VTEC_VAR, SIGMA_VAR):
         if name in ds.data_vars:
             if ds[name].attrs.get("units") != VTEC_UNITS:
@@ -252,7 +262,7 @@ def make_report(
 
 
 def _iso(value: Any) -> str:
-    return np.datetime_as_string(value, unit="s") + "Z"
+    return str(np.datetime_as_string(value, unit="s")) + "Z"
 
 
 # -- writing ---------------------------------------------------------------------------------------
@@ -270,7 +280,10 @@ class WrittenDataset:
 
 def dataset_name(ds: xr.Dataset) -> str:
     """``<source>__<product>__<start>_<end>`` with UTC timestamps, e.g. igs-gim__final__20150317T0000Z_20150317T2300Z."""
-    stamp = lambda v: np.datetime_as_string(v, unit="m").replace("-", "").replace(":", "") + "Z"  # noqa: E731
+
+    def stamp(value: Any) -> str:
+        return str(np.datetime_as_string(value, unit="m")).replace("-", "").replace(":", "") + "Z"
+
     return f"{ds.attrs['source']}__{ds.attrs['product']}__{stamp(ds['time'].values[0])}_{stamp(ds['time'].values[-1])}"
 
 

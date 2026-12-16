@@ -31,7 +31,8 @@ from ionolander.ingest.adapter import (
     SIGMA_VAR,
     VTEC_UNITS,
     VTEC_VAR,
-    Provenance,
+    SourceAdapter,
+    manifest_entries,
 )
 from ionolander.ingest.archive import ManifestEntry, RawArchive
 from ionolander.ingest.dataset import register_adapter
@@ -102,6 +103,22 @@ class MadrigalClient(Protocol):
     def download(self, remote: RemoteFile, destination: Path, identity: UserIdentity) -> None: ...
 
 
+def experiment_starts_on(experiment: Any, day: date) -> bool:
+    """True if a Madrigal experiment starts on ``day`` (experiments without dates are kept)."""
+    try:
+        start = date(
+            int(experiment.startyear), int(experiment.startmonth), int(experiment.startday)
+        )
+    except (AttributeError, TypeError, ValueError):
+        return True
+    return start == day
+
+
+def file_matches_day(remote: RemoteFile, day: date) -> bool:
+    """MAPGPS file names carry the date: ``gpsYYMMDDg.NNN``."""
+    return remote.basename.lower().startswith(f"gps{day:%y%m%d}")
+
+
 def is_vtec_map(remote: RemoteFile) -> bool:
     """The gridded VTEC files are the ``gps*`` files; ``los*`` files are the (much larger) slant data."""
     return remote.basename.lower().startswith("gps")
@@ -142,6 +159,10 @@ class MadrigalWebClient:
         )
         files: list[RemoteFile] = []
         for experiment in experiments:
+            # getExperiments returns every experiment that *overlaps* the day, so the previous
+            # day's experiment (which can end after 00:00 UT) is listed too (issue #25)
+            if not experiment_starts_on(experiment, day):
+                continue
             for item in data.getExperimentFiles(experiment.id):
                 if str(item.category) != "1":  # default files only (no variants/history)
                     continue
@@ -211,7 +232,11 @@ class MadrigalDownloader:
         remotes = self._call(client.list_vtec_files, day)
         if not remotes:
             raise NotAvailableError(f"no MAPGPS VTEC file listed on Madrigal for {day}")
-        remote = max(remotes, key=lambda r: (r.status == "final", r.basename))
+        remote = max(
+            remotes, key=lambda r: (file_matches_day(r, day), r.status == "final", r.basename)
+        )
+        if not file_matches_day(remote, day):
+            log.warning("no MAPGPS file named for %s; using %s", day, remote.basename)
 
         filename = (
             remote.basename if remote.basename.endswith(".hdf5") else f"{remote.basename}.hdf5"
@@ -283,10 +308,21 @@ def _require_hdf5(path: Path) -> None:
 LAYOUT = "Data/Array Layout"
 
 
-class MapGpsAdapter:
+class MapGpsAdapter(SourceAdapter):
     """Reads MAPGPS HDF5 files into the unified dataset (dims time, lat, lon; ``vtec``, ``vtec_sigma``)."""
 
     name = SOURCE
+    title = "MIT Haystack MAPGPS vertical TEC maps (1 x 1 degree, 5 min)"
+    products = (PRODUCT,)
+    cadence_minutes = 5.0
+    licence = "Madrigal open access; acknowledgement required (see docs/data-sources.md)"
+    attribution = (
+        "GPS TEC data products and access through the Madrigal distributed data system are "
+        "provided to the community by the Massachusetts Institute of Technology"
+    )
+
+    def downloader(self) -> MadrigalDownloader:
+        return MadrigalDownloader()
 
     def read(self, paths: list[Path], *, archive: RawArchive | None = None) -> xr.Dataset:
         if not paths:
@@ -297,32 +333,35 @@ class MapGpsAdapter:
         _, unique = np.unique(merged["time"].values, return_index=True)
         merged = merged.isel(time=np.sort(unique))
 
-        entries = _manifest_for(archive, paths)
-        retrieved = max((e.retrieved_at for e in entries), default="unknown")
-        provenance = Provenance(
-            source=SOURCE,
+        entries = manifest_entries(archive, paths)
+        statuses = sorted({str(e.extra.get("status")) for e in entries if e.extra.get("status")})
+        provenance = self.provenance(
+            sorted((Path(p) for p in paths), key=lambda p: p.name),
             product=PRODUCT,
-            retrieved_at=retrieved,
-            source_files=tuple(sorted(Path(p).name for p in paths)),
-            version=",".join(sorted({str(e.extra.get("status")) for e in entries if e.extra}))
-            or None,
-            publication_delay_hours=None,
+            archive=archive,
+            quality_flag=_quality_flag(statuses),
+            version=",".join(statuses) or None,
             access_notes=ACCESS_NOTES,
         )
         merged.attrs.update(provenance.to_attrs())
         merged.attrs.update(
-            title="MIT Haystack MAPGPS vertical TEC maps (1 x 1 degree, 5 min)",
+            title=self.title,
             Conventions="CF-1.8",
             comment="Bins without observations are NaN; no model fill.",
         )
         return merged
 
 
-def _manifest_for(archive: RawArchive | None, paths: list[Path]) -> list[ManifestEntry]:
-    if archive is None:
-        return []
-    wanted = {Path(p).resolve() for p in paths}
-    return [e for e in archive.entries() if (archive.root / e.path).resolve() in wanted]
+def _quality_flag(statuses: list[str]) -> str:
+    """Madrigal file status -> quality flag (the least final status wins)."""
+    lowered = {s.lower() for s in statuses}
+    if not lowered:
+        return "unknown"
+    if any(s.startswith("prelim") for s in lowered):
+        return "preliminary"
+    if lowered == {"final"}:
+        return "final"
+    return "unknown"
 
 
 def _read_one(path: Path) -> xr.Dataset:

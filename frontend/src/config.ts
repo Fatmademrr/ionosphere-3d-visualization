@@ -1,9 +1,10 @@
 /** Runtime configuration read from Vite environment variables. */
 
-const DEFAULT_API_BASE_URL = 'http://localhost:8000'
+/** Same origin: the dev server proxies /api, and `ionolander serve` hosts the built client. */
+const DEFAULT_API_BASE_URL = ''
 
 export interface AppConfig {
-  /** Base URL of the REST API, without a trailing slash. */
+  /** Base URL of the REST API, without a trailing slash ('' = the page's own origin). */
   apiBaseUrl: string
 }
 

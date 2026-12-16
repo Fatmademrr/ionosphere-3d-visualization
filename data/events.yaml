@@ -38,9 +38,9 @@ events:
     products:
       igs-gim:
         available: true
-        ingestible: false
+        ingestible: true
         note: Final GIM exists only under the legacy short name igsg0690.15i.Z (Unix compress);
-          the CDDIS adapter supports long names and gzip only.
+          fetched from the ESA GSSC mirror and decoded by ionolander.ingest.compression.
       madrigal-mapgps:
         available: true
         ingestible: true
@@ -49,7 +49,8 @@ events:
       dlr-impc:
         available: null
         ingestible: false
-        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); the adapter
+          reads files added with `ionolander import --source dlr-impc` (portal registration needed).
     notes: >
       Quietest day of March 2015 (GFZ Q1), seven days before the storm, with similar solar flux
       (F10.7 120.9 vs 114 sfu on the storm days). One M5.1 flare (peak 03:24 UT) can briefly raise
@@ -69,9 +70,10 @@ events:
     products:
       igs-gim:
         available: true
-        ingestible: false
+        ingestible: true
         note: Final GIMs exist only under legacy short names igsg0760.15i.Z and igsg0770.15i.Z
-          (Unix compress); the CDDIS adapter supports long names and gzip only.
+          (Unix compress); fetched from the ESA GSSC mirror and decoded by
+          ionolander.ingest.compression (verified 2026-12-16).
       madrigal-mapgps:
         available: true
         ingestible: true
@@ -80,11 +82,12 @@ events:
       dlr-impc:
         available: null
         ingestible: false
-        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); the adapter
+          reads files added with `ionolander import --source dlr-impc` (portal registration needed).
     notes: >
       Strongest storm of solar cycle 24 and one of the most studied ionospheric storms. Kp rose from
       03-06 UT on 17 March and reached 8- after 12 UT (main phase); 18 March is the early recovery; both are the two most disturbed days of
-      the month (GFZ D1, D2). Ingesting the IGS GIM needs legacy-name support in the CDDIS adapter.
+      the month (GFZ D1, D2).
 
   - id: quiet-2024-05
     name: Quiet reference before the May 2024 storm
@@ -109,7 +112,8 @@ events:
       dlr-impc:
         available: null
         ingestible: false
-        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); the adapter
+          reads files added with `ionolander import --source dlr-impc` (portal registration needed).
     notes: >
       Third quietest day of May 2024 (GFZ Q3) and the last quiet day before the storm, with similar
       solar flux (F10.7 233 vs 214-223 sfu on the storm days). The storm's source region was already
@@ -140,7 +144,8 @@ events:
       dlr-impc:
         available: null
         ingestible: false
-        note: Historical archive access is an open question (docs/data-sources.md, item 3); no adapter yet.
+        note: Historical archive access is an open question (docs/data-sources.md, item 3); the adapter
+          reads files added with `ionolander import --source dlr-impc` (portal registration needed).
     notes: >
       Strongest storm since 2003 (Kp 9, Dst about -400 nT). Kp rose from 2 to 8- in the 15-18 UT
       interval of 10 May and stayed between 8- and 9 throughout 11 May; 12-13 May (GFZ D3, D5) are the recovery and can be added if the

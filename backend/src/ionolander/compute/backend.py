@@ -1,14 +1,21 @@
-"""Select the array library used by processing code.
+"""Select the device that runs the GPU kernels and the array library used by processing code.
 
-Processing code is written once against the NumPy API and receives the array
-module ``xp`` from :func:`get_array_module`. On a machine with an NVIDIA GPU and
-the ``[gpu]`` extra installed, ``xp`` is CuPy and the work runs as CUDA kernels;
-otherwise ``xp`` is NumPy and the same code runs on the CPU.
+IONOLANDER's numerical hot paths are custom GPU kernels written once in portable C
+(``compute/kernels/*.h``) and compiled for two GPU families:
 
-The choice can be forced with the ``IONOLANDER_DEVICE`` environment variable:
+- **CUDA** (NVIDIA GPUs, Linux/Windows): compiled at run time with NVRTC through CuPy (``[gpu]`` extra);
+- **Metal** (Apple-silicon Macs): compiled at run time through MLX (``[metal]`` extra);
+- **CPU**: the NumPy reference implementation in ``compute/kernels/reference.py``, which is also the
+  ground truth every GPU result is tested against.
 
-- ``auto`` (default): CUDA if available, else CPU
-- ``cuda``: CUDA, raise :class:`RuntimeError` if it is not available
+Array-API code outside the kernels receives ``xp`` from :func:`get_array_module`: CuPy on CUDA, NumPy
+otherwise (MLX is not a NumPy-compatible array module, so on a Mac only the kernels run on the GPU).
+
+The device can be forced with the ``IONOLANDER_DEVICE`` environment variable:
+
+- ``auto`` (default): CUDA if usable, else Metal if usable, else CPU
+- ``cuda``: CUDA, raise :class:`RuntimeError` if it is not usable
+- ``metal``: Metal, raise :class:`RuntimeError` if it is not usable
 - ``cpu``: always NumPy
 """
 
@@ -28,6 +35,7 @@ ENV_VAR = "IONOLANDER_DEVICE"
 class Device(StrEnum):
     CPU = "cpu"
     CUDA = "cuda"
+    METAL = "metal"
 
 
 @cache
@@ -43,9 +51,27 @@ def cuda_available() -> bool:
         return False
 
 
+@cache
+def metal_available() -> bool:
+    """Return True if MLX is installed and reports a usable Metal GPU (Apple silicon)."""
+    try:
+        import mlx.core as mx
+    except ImportError:
+        return False
+    try:
+        return bool(mx.metal.is_available())
+    except Exception:  # pragma: no cover - MLX present but the Metal runtime is broken
+        return False
+
+
+def requested_device() -> str:
+    """The raw ``IONOLANDER_DEVICE`` value, normalised (``auto`` when unset)."""
+    return os.environ.get(ENV_VAR, "auto").strip().lower() or "auto"
+
+
 def active_device() -> Device:
     """Return the device selected by ``IONOLANDER_DEVICE`` and the hardware."""
-    requested = os.environ.get(ENV_VAR, "auto").strip().lower()
+    requested = requested_device()
     if requested == Device.CPU:
         return Device.CPU
     if requested == Device.CUDA:
@@ -55,9 +81,25 @@ def active_device() -> Device:
                 "install the [gpu] extra on a machine with an NVIDIA GPU"
             )
         return Device.CUDA
+    if requested == Device.METAL:
+        if not metal_available():
+            raise RuntimeError(
+                f"{ENV_VAR}=metal but no Metal GPU is usable; "
+                "install the [metal] extra on an Apple-silicon Mac"
+            )
+        return Device.METAL
     if requested == "auto":
-        return Device.CUDA if cuda_available() else Device.CPU
-    raise ValueError(f"{ENV_VAR} must be 'auto', 'cpu' or 'cuda', got {requested!r}")
+        if cuda_available():
+            return Device.CUDA
+        if metal_available():
+            return Device.METAL
+        return Device.CPU
+    raise ValueError(f"{ENV_VAR} must be 'auto', 'cpu', 'cuda' or 'metal', got {requested!r}")
+
+
+def device_explicitly_requested() -> bool:
+    """True when the user forced a GPU; kernel failures then raise instead of falling back to CPU."""
+    return requested_device() in (Device.CUDA, Device.METAL)
 
 
 def get_array_module() -> ModuleType:
@@ -70,7 +112,7 @@ def get_array_module() -> ModuleType:
 
 
 def to_device(array: Any) -> Any:
-    """Copy an array to the active device (no copy if it is already there)."""
+    """Copy an array to the active array module's device (no copy if it is already there)."""
     return get_array_module().asarray(array)
 
 

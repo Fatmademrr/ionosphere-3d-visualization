@@ -1,0 +1,33 @@
+{
+  "files": 6,
+  "totalBytes": 991203,
+  "totalGzipBytes": 279097,
+  "largest": [
+    {
+      "path": "assets/ThreeGlobe-OwWMfRvK.js",
+      "bytes": 576558,
+      "gzip": 141647
+    },
+    {
+      "path": "assets/index-BwmNDmhd.js",
+      "bytes": 390577,
+      "gzip": 131210
+    },
+    {
+      "path": "assets/index-DnEmZ5mS.css",
+      "bytes": 12114,
+      "gzip": 3374
+    },
+    {
+      "path": "favicon.svg",
+      "bytes": 9522,
+      "gzip": 1504
+    },
+    {
+      "path": "assets/bench-BQvBZ-Ga.js",
+      "bytes": 1972,
+      "gzip": 1061
+    }
+  ],
+  "label": "threejs-ionolander"
+}

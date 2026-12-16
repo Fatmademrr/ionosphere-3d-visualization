@@ -22,6 +22,14 @@ Minimum two machines: one with a discrete GPU and one integrated-GPU laptop.
 5. Build size: `python tools/bench/measure_build.py dist --label <prototype> --out docs/benchmarks/results/build-<prototype>.json`.
 6. Table: `python tools/bench/summarize.py docs/benchmarks/results` (median over runs) and paste it into the results section of `docs/decisions/client-technology.md`.
 
+### Product client (Three.js)
+The IONOLANDER client wires the harness in already: build it (`cd frontend && npm run build`), start
+`ionolander serve`, and open `http://127.0.0.1:8000/?bench#d=<dataset id>&t=<epoch>&l=vtec.volume.slice.coast.grid.night`
+in a 1920x1080 window. Once the data is on screen the page stops its own render loop and mouse input, runs the
+harness on the real renderer (`renderFrame` = one full frame, `finishFrame` = one-pixel read-back), shows the result
+and downloads `threejs-ionolander-<time>.json`. `&frames=200` shortens a run for quick comparisons; keep the default
+600 for recorded results. Reload the page to get back to normal use.
+
 ## 4. Pass/fail reading
 Target is at least 30 FPS mean on the integrated-GPU machine and at least 60 on the discrete one; time to first image under 5 s
 on a cached volume. Record "n/a" and the reason when a prototype cannot run a metric; never leave a cell silently blank.

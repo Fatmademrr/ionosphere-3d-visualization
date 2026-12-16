@@ -1,0 +1,20 @@
+# Override for NVIDIA GPUs (Linux host with the NVIDIA driver and the NVIDIA Container Toolkit):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+# Check with: docker compose exec api ionolander device --bench
+# UNTESTED: no NVIDIA GPU was available when this file was written (see docs/decisions/ADR-0003-gpu-compute.md).
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.cuda
+    image: ionolander-api-cuda
+    environment:
+      IONOLANDER_DEVICE: cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -59,7 +59,13 @@ def catalogue_path() -> Path:
     """Return the path of the catalogue file (see the module docstring for the search order)."""
     if explicit := os.environ.get(ENV_EVENTS):
         return Path(explicit)
-    return Path(os.environ.get(ENV_DATA_DIR, "data")) / "events.yaml"
+    default = Path("data") / "events.yaml"
+    if data_dir := os.environ.get(ENV_DATA_DIR):
+        in_data_dir = Path(data_dir) / "events.yaml"
+        # A data directory outside the checkout usually has no catalogue of its own.
+        if in_data_dir.is_file() or not default.is_file():
+            return in_data_dir
+    return default
 
 
 def load_catalogue(path: Path | None = None) -> dict[str, Event]:

@@ -1,0 +1,41 @@
+# IONOLANDER stack: the API (with the processing CLI) and the web client.
+#
+#   cp .env.example .env                       # optional: ports, device, credentials
+#   docker compose up --build                  # client at http://localhost:8080
+#   docker compose exec api ionolander demo --all       # synthetic datasets, no downloads
+#   docker compose exec api ionolander process --event storm-2024-05
+#
+# NVIDIA GPU:  docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+# Data (raw downloads, products, catalogue) lives in the named volume `iono-data`, never in an image.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: ionolander-api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      IONOLANDER_DATA_DIR: /data
+    volumes:
+      - iono-data:/data
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: ionolander-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  iono-data:

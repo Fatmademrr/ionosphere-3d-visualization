@@ -1,8 +1,9 @@
 # Data-source inventory (issue B3)
 
-Status: **draft prepared 2026-11-29 from provider web pages; not yet field-checked.** Everything marked *verify* must be
-confirmed by downloading a sample file or asking the provider before adapters rely on it. Owner of open items: AB
-(assignee of B3) unless reassigned. Page links are in the last section.
+Status: **draft prepared 2026-11-29 from provider web pages; partly field-checked on 2026-12-15** (IGS and analysis-centre
+GIMs from the ESA GSSC mirror, GFZ Kp/ap/F10.7, Kyoto Dst; see the sample download log). CDDIS, MAPGPS and IMPC are still
+unchecked. Everything marked *verify* must be confirmed by downloading a sample file or asking the provider before
+adapters rely on it. Owner of open items: AB (assignee of B3) unless reassigned. Page links are in the last section.
 
 ## Inventory
 
@@ -35,30 +36,39 @@ the proposal's core versus future split).
 | 4 | Dst non-commercial and no-redistribution terms vs a public web viewer | AB | Decide whether to show Dst in the UI or only Kp and F10.7 (CC BY) |
 | 5 | F10.7 terms at NRCan | AB | Read the site terms or use the GFZ copy |
 | 6 | IRI and IRI-Plas licences and Python wrapper choice | AB | Read the packages' LICENSE files |
-| 7 | One sample file per core source not yet downloaded | AB | Needs Earthdata and Madrigal identity; run the D3/D6 commands and note surprises below |
+| 7 | One sample file per core source | AB | GIMs (GSSC), Kp/F10.7 and Dst done 2026-12-15 (log below); CDDIS needs Earthdata credentials and MAPGPS the Madrigal identity: run `IONOLANDER_NETWORK_TESTS=1 pytest -m network` with them set |
 
-## Sample download log (fill in)
+## Sample download log
+
+Downloaded on 2026-12-15 (UTC) with the production downloaders into a temporary raw archive; the same downloads are
+repeatable with `IONOLANDER_NETWORK_TESTS=1 pytest -m network` (`backend/tests/test_network.py`, issue #18). No
+downloaded file is committed.
 
 | Source | Date downloaded | File | Size | Surprises |
 | --- | --- | --- | --- | --- |
-| IGS GIM final | | | | |
-| MAPGPS | | | | |
-| IMPC | | | | |
-| Kp/F10.7 (GFZ) | | | | |
-| Dst (Kyoto) | | | | |
-| IRI | | | | |
+| IGS GIM final, 2024 (ESA GSSC mirror) | 2026-12-15 | `gnss/products/ionex/2024/131/IGS0OPSFIN_20241310000_01D_02H_GIM.INX.gz` | 188 KiB | Same long name as on CDDIS; 13 maps (00-24 UT every 2 h), 71 x 73 grid; anonymous FTP, no account |
+| IGS GIM final, 2015 (ESA GSSC mirror) | 2026-12-15 | `gnss/products/ionex/2015/076/igsg0760.15i.Z` | 192 KiB | Legacy short name, Unix `compress`; now read by `compression.decompress_lzw` (see below) |
+| CODE GIM final, 2024 | 2026-12-15 | `COD0OPSFIN_20241310000_01D_01H_GIM.INX.gz` | 358 KiB | Hourly maps (`01H`), not 2 h like IGS; the pipeline resamples in time anyway |
+| UPC GIM final, 2024 | 2026-12-15 | `UPC0OPSFIN_20241310000_01D_02H_GIM.INX.gz` | 119 KiB | none |
+| IGS GIM via CDDIS | not run | | | Needs Earthdata credentials; the downloader falls back to the GSSC mirror |
+| MAPGPS | not run | | | Needs the Madrigal identity (`MADRIGAL_USER_FULLNAME`, `_EMAIL`, `_AFFILIATION`); the reader is checked only against a synthetic file with the documented layout |
+| IMPC | not run | | | The archive page returned HTTP 404 on 2026-12-15; access needs registration, so files are imported by hand (`ionolander import --source dlr-impc`) |
+| Kp, ap, F10.7 (GFZ) | 2026-12-15 | `https://kp.gfz.de/app/json/?start=...&end=...&index=Kp` (`index=Kp`, `ap`, `Fobs`; one JSON per index and month) | 1-9 KiB | The JSON API is simpler than the text file and has no sunspot column, so no CC BY-NC data is fetched |
+| Dst (Kyoto) | 2026-12-15 | `dst_provisional/202405/dst2405.for.request`, `dst_final/201503/dst1503.for.request` | 4 KiB | 2024-05 is provisional, 2015-03 final: the directory differs by status, so the downloader tries final, then provisional, then real-time. Not redistributable: tests use synthetic Dst only |
+| IRI | not used | | | Replaced by the documented empirical parameterisation in the compute kernels (hmF2, H); IRI remains an option, see [architecture.md](architecture.md) |
 
 ## Follow-up issues to open
 
-- IGS GIM before late 2022 uses legacy short names compressed with Unix `compress`, e.g. `igsg0760.15i.Z` for
-  2015-03-17 (checked on the ESA GSSC mirror, 2026-12-15). The CDDIS adapter (D3) builds only long names and
-  `compression.py` rejects `.Z`, so the 2015 events in `data/events.yaml` cannot be ingested yet. The rapid
-  long name `IGS0OPSRAP_<YYYY><DDD>0000_01D_02H_GIM.INX.gz` is confirmed for 2024. See `docs/events.md`.
+- ~~Legacy IGS GIM names before late 2022~~ **resolved 2026-12-16**: the ESA GSSC downloader builds the legacy short
+  names (e.g. `igsg0760.15i.Z` for 2015-03-17) and `compression.py` reads Unix `compress` streams, so both 2015
+  events in `data/events.yaml` now process from real IGS maps (`storm-2015-03__observed__2.5x5`, 192 epochs;
+  `quiet-2015-03__observed__2.5x5`, 96 epochs). The CDDIS downloader still builds only long names; the 2015 files come
+  from the mirror.
 - Madrigal access fallback (D6 already raises `AccessBlockedError`): confirm one real download works.
 - Madrigal day queries overlap: asking for 2024-05-10 also returned the 09may24 experiment, which ends at
   2024-05-10 00:00 UT. `MadrigalWebClient.list_vtec_files` collects files from every returned experiment, so check
   that a day's download does not also pull the previous day's file (D6).
-- IMPC historical access (D7 blocker until item 3 is answered).
+- IMPC historical access (D7 blocker until item 3 is answered); check the IMPC reader against a real file.
 - Licence review for redistribution of processed data before any public deployment.
 
 ## Sources (pages read 2026-11-29)

@@ -1,0 +1,41 @@
+# IONOLANDER API with the CUDA kernels (NVIDIA GPU, Linux host with the NVIDIA Container Toolkit).
+# Used by docker-compose.gpu.yml. UNTESTED: no NVIDIA GPU was available when this file was written.
+# The CUDA runtime image ships NVRTC, which CuPy needs to compile the kernels at run time.
+
+FROM nvidia/cuda:12.6.3-runtime-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-venv \
+ && rm -rf /var/lib/apt/lists/* \
+ && python3 -m venv /opt/venv \
+ && groupadd --system --gid 10001 iono \
+ && useradd --system --uid 10001 --gid iono --home-dir /app --shell /usr/sbin/nologin iono \
+ && mkdir -p /app /data \
+ && chown iono:iono /data
+
+WORKDIR /app
+COPY backend/pyproject.toml backend/README.md ./
+COPY backend/src ./src
+RUN pip install ".[gpu,madrigal]"
+COPY data/events.yaml /app/events.yaml
+
+ENV IONOLANDER_DATA_DIR=/data \
+    IONOLANDER_EVENTS=/app/events.yaml \
+    IONOLANDER_DEVICE=cuda
+
+USER iono
+VOLUME ["/data"]
+EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+  CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).status == 200 else 1)"]
+
+CMD ["ionolander", "serve", "--host", "0.0.0.0", "--port", "8000"]

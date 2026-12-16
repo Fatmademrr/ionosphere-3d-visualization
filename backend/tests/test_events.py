@@ -90,9 +90,19 @@ def test_missing_file_has_a_helpful_message(tmp_path: Path) -> None:
 def test_catalogue_path_search_order(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv(events.ENV_EVENTS, raising=False)
     monkeypatch.delenv(events.ENV_DATA_DIR, raising=False)
+    monkeypatch.chdir(tmp_path)
     assert events.catalogue_path() == Path("data/events.yaml")
-    monkeypatch.setenv(events.ENV_DATA_DIR, str(tmp_path))
-    assert events.catalogue_path() == tmp_path / "events.yaml"
+    data_dir = tmp_path / "elsewhere"
+    data_dir.mkdir()
+    monkeypatch.setenv(events.ENV_DATA_DIR, str(data_dir))
+    # no catalogue in the data directory and none in ./data: report the data directory
+    assert events.catalogue_path() == data_dir / "events.yaml"
+    (tmp_path / "data").mkdir()
+    write(tmp_path / "data", VALID)
+    # a data directory without a catalogue falls back to ./data/events.yaml
+    assert events.catalogue_path() == Path("data/events.yaml")
+    write(data_dir, VALID)
+    assert events.catalogue_path() == data_dir / "events.yaml"
     monkeypatch.setenv(events.ENV_EVENTS, str(tmp_path / "custom.yaml"))
     assert events.catalogue_path() == tmp_path / "custom.yaml"
 
