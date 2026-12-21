@@ -1,72 +1,60 @@
-"""``ionolander synthetic``: write the synthetic Chapman test volume (issue C1, #12)."""
+"""``ionolander synthetic``: the synthetic Chapman test volume (issue #12).
+
+Ported from the ``ionolander-test`` branch; the other processing commands (``process``, ``demo``,
+``datasets``, ``device``, ``validate``) are added here with their own issues.
+"""
 
 from __future__ import annotations
 
 import argparse
-import logging
 from pathlib import Path
 
 from ionolander.cli import register_command
-from ionolander.processing import synthetic
-from ionolander.processing.grid import GridSpec
-
-log = logging.getLogger("ionolander.processing")
-
-GRIDS = {
-    "2.5x5": GridSpec(lat_step=2.5, lon_step=5.0),
-    "1x1": GridSpec(lat_step=1.0, lon_step=1.0),
-}
-FORMATS = ("raw", "netcdf", "zarr")
 
 
-def _configure(parser: argparse.ArgumentParser) -> None:
-    parser.description = (
-        "Write the deterministic synthetic Chapman volume (8-bit .raw + .json, NetCDF and/or Zarr)."
-    )
-    shape = parser.add_mutually_exclusive_group()
-    shape.add_argument(
-        "--size", type=int, default=128, help="cube size N for an N x N x N volume (default 128)"
-    )
-    shape.add_argument(
-        "--grid",
-        choices=sorted(GRIDS),
-        help="use a common-grid resolution (80-1000 km, 10 km step) instead of a cube",
-    )
-    parser.add_argument("--seed", type=int, default=synthetic.DEFAULT_SEED, help="random seed")
+def _configure_synthetic(parser: argparse.ArgumentParser) -> None:
+    parser.description = "Synthetic Chapman test volume with a known analytic VTEC (issue #12)."
+    parser.add_argument("--size", type=int, default=128, help="prototype cube edge (default 128)")
     parser.add_argument(
-        "--format",
-        choices=FORMATS,
-        action="append",
-        help="output format (repeatable; default: all three)",
+        "--grid", default=None, help="use a grid preset instead of the cube, e.g. 2.5x5"
     )
+    parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
         "--out",
         type=Path,
-        default=None,
-        help="output path without extension (default: data/synthetic/volume-<size or grid>)",
+        default=Path("data/synthetic/chapman"),
+        help="output path without suffix",
+    )
+    parser.add_argument(
+        "--format", choices=("raw", "nc", "zarr"), action="append", help="default: raw and nc"
     )
 
 
-def _run(args: argparse.Namespace) -> int:
-    grid = GRIDS[args.grid] if args.grid else None
-    label = args.grid if args.grid else str(args.size)
-    out: Path = args.out or Path("data") / "synthetic" / f"volume-{label}"
-    ds = synthetic.synthetic_dataset(size=args.size, seed=args.seed, grid=grid)
+def run_synthetic(args: argparse.Namespace) -> int:
+    import numpy as np
 
-    for fmt in args.format or FORMATS:
+    from ionolander.processing import chapman
+    from ionolander.processing.grid import grid_from_name
+
+    if args.grid:
+        ds = chapman.generate_on_grid(grid_from_name(args.grid), seed=args.seed)
+    else:
+        ds = chapman.generate(*chapman.prototype_axes(args.size), seed=args.seed)
+    exact, numeric = ds["vtec_analytic"].values, ds["vtec_numeric"].values
+    rel = float(np.max(np.abs(numeric - exact) / exact))
+    for fmt in args.format or ["raw", "nc"]:
         if fmt == "raw":
-            meta = synthetic.write_raw(ds, out)
-            log.info(
-                "wrote %s (%d bytes, sha256 %s...)",
-                out.with_suffix(".raw"),
-                meta["bytes"],
-                meta["sha256"][:16],
+            meta = chapman.write_u8(ds, args.out)
+            print(
+                f"wrote {args.out.with_suffix('.raw')} ({'x'.join(map(str, meta['shape']))} uint8) and .json"
             )
-        elif fmt == "netcdf":
-            log.info("wrote %s", synthetic.write_netcdf(ds, out.with_suffix(".nc")))
         else:
-            log.info("wrote %s", synthetic.write_zarr(ds, out.with_suffix(".zarr")))
-    return 0
+            path = chapman.write_dataset(ds, args.out.with_suffix(f".{fmt}"))
+            print(f"wrote {path}")
+    print(
+        f"VTEC {float(exact.min()):.1f}..{float(exact.max()):.1f} TECU; max |numeric - analytic| / analytic = {rel:.2e}"
+    )
+    return 0 if rel < 0.01 else 1
 
 
-register_command("synthetic", _configure, _run)
+register_command("synthetic", _configure_synthetic, run_synthetic)

@@ -88,7 +88,6 @@ python -m ionolander ingest --source igs-gim --event storm-2015-03
 | Data ingestion and the raw archive | [docs/ingestion.md](docs/ingestion.md) |
 | Client technology decision | [docs/decisions/ADR-0001-client-technology.md](docs/decisions/ADR-0001-client-technology.md) |
 | Continuous integration | [docs/ci.md](docs/ci.md) |
-| Synthetic Chapman test volume | [docs/synthetic-volume.md](docs/synthetic-volume.md) |
 
 ## Contributing
 

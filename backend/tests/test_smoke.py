@@ -1,4 +1,4 @@
-"""Smoke tests: the package imports and the CPU/CUDA back end works."""
+"""Smoke tests: the package imports and device selection (CPU, CUDA, Metal) works."""
 
 from __future__ import annotations
 
@@ -13,9 +13,11 @@ from ionolander.compute import (
     active_device,
     cuda_available,
     get_array_module,
+    metal_available,
     to_device,
     to_host,
 )
+from ionolander.compute import backend as compute_backend
 
 
 def test_package_imports() -> None:
@@ -57,6 +59,25 @@ def test_forced_cuda_without_gpu_raises(monkeypatch: pytest.MonkeyPatch) -> None
         active_device()
 
 
+def test_forced_metal_without_gpu_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(compute_backend, "metal_available", lambda: False)
+    monkeypatch.setenv("IONOLANDER_DEVICE", "metal")
+    with pytest.raises(RuntimeError, match="Metal"):
+        active_device()
+
+
+def test_auto_prefers_cuda_then_metal_then_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("IONOLANDER_DEVICE", raising=False)
+    for cuda, metal, expected in (
+        (True, True, Device.CUDA),
+        (False, True, Device.METAL),
+        (False, False, Device.CPU),
+    ):
+        monkeypatch.setattr(compute_backend, "cuda_available", lambda cuda=cuda: cuda)
+        monkeypatch.setattr(compute_backend, "metal_available", lambda metal=metal: metal)
+        assert active_device() is expected
+
+
 def test_round_trip_on_active_device() -> None:
     host = np.linspace(0.0, 1.0, 16, dtype=np.float32)
     xp = get_array_module()
@@ -76,3 +97,12 @@ def test_cuda_matches_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
     host = rng.random((32, 64, 93), dtype=np.float32)  # lat x lon x altitude
     gpu_sum = to_host(to_device(host).sum(axis=-1))
     np.testing.assert_allclose(gpu_sum, host.sum(axis=-1), rtol=1e-5)
+
+
+@pytest.mark.metal
+def test_metal_device_selected_when_forced(monkeypatch: pytest.MonkeyPatch) -> None:
+    if not metal_available():
+        pytest.skip("no Metal GPU (install the [metal] extra on an Apple silicon Mac)")
+    monkeypatch.setenv("IONOLANDER_DEVICE", "metal")
+    assert active_device() is Device.METAL
+    assert get_array_module() is np  # Metal runs the kernels; host arrays stay NumPy

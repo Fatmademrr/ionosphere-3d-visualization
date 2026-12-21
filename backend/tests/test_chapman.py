@@ -1,84 +1,66 @@
-"""Tests for the Chapman profile and its analytic integrals (issue C1, #12)."""
+"""Synthetic Chapman test volume (issue #12).
+
+Tests ported unchanged from ``tests/test_processing.py`` on the ``ionolander-test`` branch.
+"""
 
 from __future__ import annotations
 
-import math
+import json
+from pathlib import Path
 
 import numpy as np
-import pytest
-from scipy.integrate import quad
+import xarray as xr
 
-from ionolander.processing.chapman import (
-    TECU,
-    chapman_profile,
-    chapman_vtec_tecu,
-    chapman_vtec_tecu_between,
-    numerical_vtec_tecu,
-)
-
-NMF2, HMF2, H = 1.0e12, 300.0, 50.0
+from ionolander.cli import main
+from ionolander.compute import ops
+from ionolander.processing import chapman
 
 
-def test_peak_is_nmf2_at_hmf2() -> None:
-    assert chapman_profile(HMF2, NMF2, HMF2, H) == pytest.approx(NMF2)
-    alt = np.arange(80.0, 1000.0 + 0.1, 0.1)
-    profile = chapman_profile(alt, NMF2, HMF2, H)
-    assert alt[profile.argmax()] == pytest.approx(HMF2, abs=0.1)
+def test_chapman_volume_matches_the_analytic_vtec() -> None:
+    lat = np.linspace(-90.0, 90.0, 19)
+    lon = np.arange(-180.0, 180.0, 10.0)
+    alt = np.arange(80.0, 1000.0 + 1e-6, 10.0)
+    ds = chapman.generate(lat, lon, alt, seed=3)
+    exact, numeric = ds["vtec_analytic"].values, ds["vtec_numeric"].values
+    assert np.max(np.abs(numeric - exact) / exact) < 0.01  # issue #12 acceptance: within 1 %
+    assert (ds["vtec_analytic_infinite"].values >= exact * 0.999).all()
+    assert (exact > 0.99 * ds["vtec_analytic_infinite"].values).all()
+    peak = ds["ne"].values.argmax(axis=0)
+    np.testing.assert_allclose(alt[peak], ds["hmf2"].values, atol=10.0)  # one altitude step
 
 
-def test_profile_is_positive_and_unimodal() -> None:
-    alt = np.arange(80.0, 1001.0, 1.0)
-    profile = chapman_profile(alt, NMF2, HMF2, H)
-    assert np.all(profile > 0)
-    below, above = profile[alt <= HMF2], profile[alt >= HMF2]
-    assert np.all(np.diff(below) > 0)  # rises up to the peak
-    assert np.all(np.diff(above) < 0)  # falls above it
+def test_chapman_is_seeded() -> None:
+    lat, lon, alt = chapman.prototype_axes(16)
+    a = chapman.generate(lat, lon, alt, seed=1)["ne"].values
+    np.testing.assert_array_equal(a, chapman.generate(lat, lon, alt, seed=1)["ne"].values)
+    assert not np.array_equal(a, chapman.generate(lat, lon, alt, seed=2)["ne"].values)
 
 
-def test_profile_far_below_the_peak_does_not_overflow() -> None:
-    with np.errstate(over="raise"):
-        assert chapman_profile(-1.0e6, NMF2, HMF2, H) == 0.0
+def test_chapman_exports(tmp_path: Path) -> None:
+    ds = chapman.generate(*chapman.prototype_axes(24), seed=0)
+    meta = chapman.write_u8(ds, tmp_path / "cube")
+    raw = (tmp_path / "cube.raw").read_bytes()
+    assert len(raw) == 24**3 and meta["shape"] == [24, 24, 24]
+    assert json.loads((tmp_path / "cube.json").read_text())["sha256"] == meta["sha256"]
+    q = np.frombuffer(raw, np.uint8).reshape(24, 24, 24)
+    ne = ds["ne"].values
+    ok = ne > 1.0e8
+    back = ops.dequantize_log(q, bits=8)
+    assert np.max(np.abs(back[ok] - ne[ok]) / ne[ok]) <= ops.max_quantization_error(8) + 1e-4
+    for suffix in (".nc", ".zarr"):
+        path = chapman.write_dataset(ds, tmp_path / f"cube{suffix}")
+        back_ds = (
+            xr.open_zarr(path, consolidated=False) if suffix == ".zarr" else xr.open_dataset(path)
+        )
+        np.testing.assert_allclose(back_ds["vtec_analytic"].values, ds["vtec_analytic"].values)
+        back_ds.close()
 
 
-def test_infinite_integral_formula() -> None:
-    # Integrate numerically over a range wide enough to contain the whole layer.
-    numeric, _ = quad(lambda h: chapman_profile(h, NMF2, HMF2, H), HMF2 - 20 * H, HMF2 + 80 * H)
-    expected = NMF2 * H * 1e3 * math.sqrt(2 * math.pi * math.e) / TECU
-    assert numeric * 1e3 / TECU == pytest.approx(expected, rel=1e-9)
-    assert chapman_vtec_tecu(NMF2, H) == pytest.approx(expected)
-
-
-@pytest.mark.parametrize(
-    ("hmf2", "scale", "alt_min", "alt_max"),
-    [(300.0, 50.0, 80.0, 1000.0), (350.0, 60.0, 80.0, 1000.0), (250.0, 40.0, 200.0, 400.0)],
-)
-def test_finite_integral_matches_quadrature(
-    hmf2: float, scale: float, alt_min: float, alt_max: float
-) -> None:
-    numeric, _ = quad(lambda h: chapman_profile(h, NMF2, hmf2, scale), alt_min, alt_max)
-    exact = chapman_vtec_tecu_between(NMF2, hmf2, scale, alt_min, alt_max)
-    assert exact == pytest.approx(numeric * 1e3 / TECU, rel=1e-9)
-    assert exact < chapman_vtec_tecu(NMF2, scale)  # a finite range holds less than the whole layer
-
-
-def test_trapezoid_on_10_km_steps_is_within_1_percent() -> None:
-    alt = np.arange(80.0, 1001.0, 10.0)
-    numeric = numerical_vtec_tecu(chapman_profile(alt, NMF2, HMF2, H), alt)
-    exact = chapman_vtec_tecu_between(NMF2, HMF2, H, 80.0, 1000.0)
-    assert numeric == pytest.approx(exact, rel=0.01)
-
-
-def test_numerical_vtec_propagates_nan() -> None:
-    alt = np.arange(80.0, 1001.0, 10.0)
-    column = chapman_profile(alt, NMF2, HMF2, H)
-    column[5] = np.nan
-    assert np.isnan(numerical_vtec_tecu(column, alt))
-
-
-def test_invalid_arguments() -> None:
-    with pytest.raises(ValueError, match="scale height"):
-        chapman_profile(300.0, NMF2, HMF2, 0.0)
-    with pytest.raises(ValueError, match="scale height"):
-        chapman_vtec_tecu(NMF2, -1.0)
-    with pytest.raises(ValueError, match="greater"):
-        chapman_vtec_tecu_between(NMF2, HMF2, H, 1000.0, 80.0)
+def test_cli_synthetic(tmp_path: Path) -> None:
+    assert (
+        main(
+            ["synthetic", "--size", "24", "--out", str(tmp_path / "s" / "cube"), "--format", "raw"]
+        )
+        == 0
+    )
+    assert (tmp_path / "s" / "cube.raw").stat().st_size == 24**3

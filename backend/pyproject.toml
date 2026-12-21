@@ -28,8 +28,10 @@ ionolander = "ionolander.cli:main"
 
 [project.optional-dependencies]
 # CUDA GPU acceleration (NVIDIA GPU + CUDA 12.x driver, Linux/Windows only).
-# Without it, every compute function falls back to NumPy on the CPU.
+# Without a GPU extra, every kernel runs on the NumPy reference on the CPU.
 gpu = ["cupy-cuda12x>=14.2,<15"]
+# Metal GPU acceleration on Apple silicon Macs (same kernels, compiled through MLX).
+metal = ["mlx>=0.32,<0.33; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # Madrigal Python API client for MAPGPS access (see docs/ingestion.md).
 madrigal = ["madrigalWeb>=3.3,<4"]
 dev = [
@@ -49,6 +51,7 @@ testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers"]
 markers = [
     "gpu: needs an NVIDIA GPU with CUDA and the [gpu] extra (skipped otherwise)",
+    "metal: needs an Apple silicon GPU and the [metal] extra (skipped otherwise)",
 ]
 
 [tool.coverage.run]
@@ -68,6 +71,11 @@ ignore = [
     "N818",  # exception names without an "Error" suffix (e.g. ChecksumMismatch)
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Kernel code keeps the notation of the equations: K levels, C columns, H scale height, P products.
+"src/ionolander/compute/**" = ["N803", "N806", "E741"]
+"tests/test_kernels.py" = ["N803", "N806", "E741"]
+
 [tool.ruff.format]
 quote-style = "double"
 
@@ -78,5 +86,5 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["cupy", "cupy.*"]
+module = ["cupy", "cupy.*", "mlx", "mlx.*", "scipy", "scipy.*"]
 ignore_missing_imports = true
