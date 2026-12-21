@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 Command = Callable[[argparse.Namespace], int]
 
 _COMMANDS: dict[str, tuple[Callable[[argparse.ArgumentParser], None], Command]] = {}
-_COMMAND_MODULES = ("ionolander.ingest.cli",)
+_COMMAND_MODULES = ("ionolander.ingest.cli", "ionolander.processing.cli")
 
 
 def register_command(
