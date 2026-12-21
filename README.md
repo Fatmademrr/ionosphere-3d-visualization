@@ -86,7 +86,6 @@ python -m ionolander ingest --source igs-gim --event storm-2015-03
 | Users and use cases | [docs/requirements/use-cases.md](docs/requirements/use-cases.md) |
 | Data sources (latency, access, licence) | [docs/data-sources.md](docs/data-sources.md) |
 | Data ingestion and the raw archive | [docs/ingestion.md](docs/ingestion.md) |
-| Common 4D processing grid | [docs/grid.md](docs/grid.md) |
 | Client technology decision | [docs/decisions/ADR-0001-client-technology.md](docs/decisions/ADR-0001-client-technology.md) |
 | Continuous integration | [docs/ci.md](docs/ci.md) |
 
