@@ -25,3 +25,4 @@ dist-ssr
 .env.local
 .env.*.local
 coverage
+public/static-data/

@@ -15,7 +15,7 @@ Storing identical content again does nothing; different content under the same n
 `ChecksumMismatch` (raw data is never overwritten).
 
 ```bash
-python -m ionolander ingest --source igs-gim --event storm-2015-03     # whole event
+python -m ionolander ingest --source igs-gim --event storm-2024-05     # whole event; list ids with: ionolander events
 python -m ionolander ingest --source igs-gim --date 2015-03-17 --product rapid
 python -m ionolander verify-archive                                    # re-hash everything
 ```
@@ -27,14 +27,14 @@ defined in `backend/pyproject.toml`).
 
 ### Adding a source
 
-A downloader implements `Downloader.download(day, archive, product=None)`, checks `archive.find(...)`
+The full guide, with the adapter interface, is [adapters.md](adapters.md). In short: a downloader implements `Downloader.download(day, archive, product=None)`, checks `archive.find(...)`
 first (idempotence), and registers itself with `register_source("name", Factory)` in a module listed in
 `registry.BUILTIN_SOURCE_MODULES`.
 
 ### Integration points with other issues
 
-- **D1:** `ingest/adapter.py` is a placeholder for the adapter interface and provenance schema.
-- **B4:** `events.py` is a placeholder catalogue; the CLI only needs `get_event(id).dates()`.
+- **D1 (#20):** `ingest/adapter.py` defines the adapter interface and provenance schema; see [adapters.md](adapters.md).
+- **B4 (#10):** `events.py` loads `data/events.yaml`; the CLI only needs `get_event(id).dates()`.
 
 ## IGS GIM from NASA CDDIS (issue D3)
 
@@ -51,7 +51,7 @@ archived (so a rapid file is kept until you explicitly ask for `--product final`
    - environment variables `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD`, or
    - `~/.netrc` containing `machine urs.earthdata.nasa.gov login <user> password <pass>` with `chmod 600 ~/.netrc`
      (on Windows `_netrc`, or point the `NETRC` variable at the file).
-4. Run `python -m ionolander ingest --source igs-gim --event storm-2015-03`.
+4. Run `python -m ionolander ingest --source igs-gim --event storm-2024-05`.
 
 Credentials are sent only to `urs.earthdata.nasa.gov`, are hidden from `repr()`, error messages and logs.
 
@@ -61,7 +61,9 @@ Credentials are sent only to `urs.earthdata.nasa.gov`, are hidden from `repr()`,
 - At least 1 s between requests (our own politeness limit; CDDIS publishes no hard number we could verify).
 - The gzip stream is checked completely before archiving; truncated downloads are rejected.
 - Files stay compressed in the archive; parsers read them with `ionolander.ingest.compression.open_text`.
-- Legacy `.Z` files are not supported; use the long-name `.gz` products.
+- This downloader builds only the long names (late 2022 on). Older days are fetched from the ESA GSSC mirror, which
+  the `igs-gim` source uses as a fallback and which knows the legacy short names (`igsg0760.15i.Z`); `.Z` files are
+  read by `compression.decompress_lzw`.
 - The manifest `extra` field records `solution`, `format`, `compression` and the HTTP `Last-Modified` time
   (useful for the publication-delay provenance field).
 
@@ -135,11 +137,11 @@ need changing. Replace the synthetic fixture in `tests/test_madrigal.py` with a 
 
 `ionolander.ingest.dataset` is the single gate between source adapters and processing (S4).
 
-**Schema** (declared in `ingest/adapter.py`, placeholder for D1): dims `(time, lat, lon)`, variable `vtec` (TECU),
+**Schema** (declared in `ingest/adapter.py`; summary in [architecture.md](architecture.md#3-unified-dataset-adapter-output)): dims `(time, lat, lon)`, variable `vtec` (TECU),
 optional `vtec_sigma` (TECU, NaN where the source gives no error), `lat` in degrees north (-90..90, ascending),
 `lon` in degrees east (-180..<180, ascending), `time` as datetime64 (UTC, ascending, unique), global attributes
-`title, source, product, retrieved_at, source_files, Conventions` (CF-1.x) and optionally `version`,
-`publication_delay_hours`, `access_notes`. Missing cells are NaN, never a fill value or model value.
+`title, source, product, retrieved_at, source_files, source_sha256, quality_flag, Conventions` (CF-1.8) and optionally
+`version`, `publication_delay_hours`, `access_notes`, `licence`, `attribution`. Missing cells are NaN, never a fill value or model value.
 
 `validate(ds)` returns every problem at once; `validate_or_raise` raises `SchemaError`. Default plausible
 ranges: vtec -5..500 TECU, sigma 0..500 TECU (`Ranges`; tune after real data is seen).
@@ -153,13 +155,13 @@ Output: `data/processed/<event|adhoc>/<source>__<product>__<start>_<end>.nc` (or
 sigma coverage, source files and versions, retrieval time). Invalid datasets are rejected before anything is written;
 files are written atomically (temporary name then rename). NetCDF uses zlib level 4 and float32.
 
-Adapters register with `register_adapter(source, factory)`; the MAPGPS adapter already does.
+Adapters register with `register_adapter(source, factory)`: the IONEX adapters (`igs-gim`, `cod-gim`, `upc-gim`,
+`jpl-gim`, `esa-gim`, `emr-gim`, `cas-gim`), MAPGPS (`madrigal-mapgps`) and IMPC (`dlr-impc`) do.
 
 ### Integration points
 
-- **D1:** schema constants and the adapter protocol come from the placeholder `adapter.py`.
-- **D4 (IONEX):** register its adapter with `register_adapter("igs-gim", IonexAdapter)` and add a real fixture; the
-  skipped test `test_dataset_ionex_integration.py` then turns on.
-- **D7 (IMPC):** same pattern.
+- **D1 (#20):** schema constants and the adapter interface are in `adapter.py`; see [adapters.md](adapters.md).
+- **D4 (IONEX)** and **D7 (IMPC):** registered as above; their fixtures are in `backend/tests/fixtures/`.
+- **S4 (processing):** `ionolander process` reads the adapters directly; `build-dataset` is for inspecting one source.
 - **E1/E2:** read the written file with `read_unified(path)`.
 - **Backend dependencies for A2:** `numpy`, `xarray`, `netCDF4`, `zarr`, `h5py`, `requests`; optional `madrigalWeb`.

@@ -17,7 +17,14 @@ from typing import Protocol
 
 from ionolander.ingest.archive import ManifestEntry, RawArchive
 
-BUILTIN_SOURCE_MODULES = ("ionolander.ingest.cddis", "ionolander.ingest.madrigal")
+BUILTIN_SOURCE_MODULES = (
+    "ionolander.ingest.cddis",
+    "ionolander.ingest.gssc",
+    "ionolander.ingest.ionex",
+    "ionolander.ingest.madrigal",
+    "ionolander.ingest.impc",
+    "ionolander.ingest.indices",
+)
 
 
 class DownloadError(Exception):
