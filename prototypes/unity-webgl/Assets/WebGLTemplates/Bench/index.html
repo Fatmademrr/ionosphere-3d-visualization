@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>IONOLANDER - Unity WebGL prototype (C4)</title>
+    <style>
+      html, body { margin: 0; background: #05070d; overflow: hidden; }
+      /* docs/benchmarks/procedure.md: 1920x1080 CSS pixels, devicePixelRatio 1 */
+      #unity-canvas { width: 1920px; height: 1080px; display: block; background: #05070d; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1"></canvas>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      createUnityInstance(document.querySelector("#unity-canvas"), {
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: 1,
+        matchWebGLToCanvasSize: true,
+      }).catch(function (error) {
+        document.body.textContent = String(error);
+      });
+    </script>
+  </body>
+</html>
