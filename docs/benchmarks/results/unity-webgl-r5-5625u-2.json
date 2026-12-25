@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "label": "unity-webgl",
+  "measuredAt": "2026-12-23T14:56:07.162Z",
+  "timeToFirstImageMs": 4416.5,
+  "frames": 600,
+  "warmupFrames": 60,
+  "fpsMean": 29.004033449125906,
+  "fpsMin": 14.025245427725613,
+  "frameIntervalMs": {
+    "mean": 34.4779632720406,
+    "median": 34.39999997615814,
+    "p95": 37.199999928474426,
+    "p99": 40,
+    "min": 16.299999952316284,
+    "max": 71.30000007152557
+  },
+  "renderMs": {
+    "mean": 0.7351666671037674,
+    "median": 0.7000000476837158,
+    "p95": 0.9000000953674316,
+    "p99": 1.100000023841858,
+    "min": 0.5,
+    "max": 1.3000000715255737
+  },
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "devicePixelRatio": 1,
+    "gpu": "ANGLE (AMD, AMD Radeon (TM) Graphics (0x000015E7) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "page": {
+    "prototype": "Unity WebGL (C4)",
+    "unityVersion": "6000.3.18f1",
+    "volume": "volume-128.raw",
+    "volumeSha256": "1a077c635ccf72e8b7d7e772270e32e3129d8d7df06acde5ef215daefff1553b",
+    "canvas": [
+      1920,
+      1080
+    ],
+    "transferFunction": "ionolander-test orange ne ramp, log10(Ne) 11-12.6, opacity 0.6",
+    "exaggeration": 4,
+    "volumeResolution": "full canvas (the Three.js client marches at half resolution)",
+    "renderMsNote": "from the start of the frame's script update to gl.finish() after rendering"
+  }
+}

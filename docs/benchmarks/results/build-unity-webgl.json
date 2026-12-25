@@ -1,0 +1,33 @@
+{
+  "files": 7,
+  "totalBytes": 18299239,
+  "totalGzipBytes": 5074513,
+  "largest": [
+    {
+      "path": "Build/WebGL.wasm",
+      "bytes": 12151056,
+      "gzip": 3722516
+    },
+    {
+      "path": "Build/WebGL.data",
+      "bytes": 3669185,
+      "gzip": 1049763
+    },
+    {
+      "path": "StreamingAssets/volume-128.raw",
+      "bytes": 2097152,
+      "gzip": 216562
+    },
+    {
+      "path": "Build/WebGL.framework.js",
+      "bytes": 360839,
+      "gzip": 77658
+    },
+    {
+      "path": "Build/WebGL.loader.js",
+      "bytes": 19430,
+      "gzip": 7139
+    }
+  ],
+  "label": "unity-webgl"
+}
