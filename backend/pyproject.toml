@@ -18,6 +18,7 @@ dependencies = [
     "zarr>=3.4,<4",
     "h5py>=3.16,<4",
     "requests>=2.34,<3",
+    "pyyaml>=6.0.2,<7",
     "httpx>=0.29,<0.30",
     "fastapi>=0.168,<0.169",
     "uvicorn[standard]>=0.56,<0.57",
@@ -28,8 +29,10 @@ ionolander = "ionolander.cli:main"
 
 [project.optional-dependencies]
 # CUDA GPU acceleration (NVIDIA GPU + CUDA 12.x driver, Linux/Windows only).
-# Without it, every compute function falls back to NumPy on the CPU.
+# Without a GPU extra, every kernel runs on the NumPy reference on the CPU.
 gpu = ["cupy-cuda12x>=14.2,<15"]
+# Metal GPU acceleration on Apple silicon Macs (same kernels, compiled through MLX).
+metal = ["mlx>=0.32,<0.33; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # Madrigal Python API client for MAPGPS access (see docs/ingestion.md).
 madrigal = ["madrigalWeb>=3.3,<4"]
 dev = [
@@ -37,6 +40,7 @@ dev = [
     "pytest-cov>=7.1,<8",
     "ruff==0.17.7",
     "mypy>=2.4,<3",
+    "types-PyYAML>=6.0.12",
     "pre-commit>=4.7,<5",
 ]
 
@@ -49,6 +53,12 @@ testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers"]
 markers = [
     "gpu: needs an NVIDIA GPU with CUDA and the [gpu] extra (skipped otherwise)",
+    "metal: needs an Apple silicon GPU and the [metal] extra (skipped otherwise)",
+    "network: downloads from public data services (skipped unless IONOLANDER_NETWORK_TESTS=1)",
+]
+filterwarnings = [
+    # FastAPI's TestClient still uses httpx; the pinned httpx works, the warning is about a future switch.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
 ]
 
 [tool.coverage.run]
@@ -68,6 +78,11 @@ ignore = [
     "N818",  # exception names without an "Error" suffix (e.g. ChecksumMismatch)
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Kernel code keeps the notation of the equations: K levels, C columns, H scale height, P products.
+"src/ionolander/compute/**" = ["N803", "N806", "E741"]
+"tests/test_kernels.py" = ["N803", "N806", "E741"]
+
 [tool.ruff.format]
 quote-style = "double"
 
@@ -78,5 +93,5 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["cupy", "cupy.*"]
+module = ["cupy", "cupy.*", "mlx", "mlx.*", "h5py", "h5py.*", "madrigalWeb", "madrigalWeb.*", "scipy", "scipy.*"]
 ignore_missing_imports = true

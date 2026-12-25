@@ -49,6 +49,8 @@ def good(nt=4, nlat=5, nlon=8) -> xr.Dataset:
             "product": "final",
             "retrieved_at": "2026-11-29T00:00:00+00:00",
             "source_files": "a.gz,b.gz",
+            "source_sha256": ",".join(["0" * 64, "f" * 64]),
+            "quality_flag": "final",
             "Conventions": "CF-1.8",
             "version": "final",
         },

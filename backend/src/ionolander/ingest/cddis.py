@@ -11,6 +11,10 @@ to the Earthdata host, are never logged and never stored. See ``docs/ingestion.m
 
 Final solutions can take days to about two weeks to appear; rapid solutions come sooner. Without an
 explicit product the downloader prefers ``final`` and falls back to ``rapid``.
+
+The registered ``igs-gim`` downloader falls back to the anonymous ESA GSSC mirror
+(:mod:`ionolander.ingest.gssc`) when no Earthdata credentials are configured or CDDIS has no
+long-name file for the day (days before 27 November 2022 exist only under legacy ``.Z`` names).
 """
 
 from __future__ import annotations
@@ -30,7 +34,12 @@ from requests.utils import get_netrc_auth
 
 from ionolander.ingest.archive import ManifestEntry, RawArchive
 from ionolander.ingest.compression import check_gzip_integrity
-from ionolander.ingest.registry import DownloadError, NotAvailableError, register_source
+from ionolander.ingest.registry import (
+    Downloader,
+    DownloadError,
+    NotAvailableError,
+    register_source,
+)
 
 log = logging.getLogger("ionolander.ingest.cddis")
 
@@ -110,8 +119,10 @@ class CddisGimDownloader:
         timeout: tuple[float, float] = (10.0, 120.0),
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        fallback: Downloader | None = None,
     ) -> None:
         self._session = session
+        self.fallback = fallback
         self.max_attempts = max_attempts
         self.backoff_seconds = backoff_seconds
         self.min_interval_seconds = min_interval_seconds
@@ -124,6 +135,17 @@ class CddisGimDownloader:
 
     def download(
         self, day: date, archive: RawArchive, *, product: str | None = None
+    ) -> list[ManifestEntry]:
+        try:
+            return self._download_cddis(day, archive, product)
+        except (MissingCredentialsError, NotAvailableError) as exc:
+            if self.fallback is None:
+                raise
+            log.info("CDDIS: %s; trying the ESA GSSC mirror", exc)
+            return self.fallback.download(day, archive, product=product)
+
+    def _download_cddis(
+        self, day: date, archive: RawArchive, product: str | None
     ) -> list[ManifestEntry]:
         candidates = (product,) if product else DEFAULT_PRODUCT_ORDER
         for candidate in candidates:  # offline check first: re-running must not touch the network
@@ -261,4 +283,10 @@ def _loggable(url: str) -> str:
     return f"{parts.scheme}://{parts.hostname}{parts.path}"
 
 
-register_source(SOURCE, CddisGimDownloader)
+def _with_mirror() -> CddisGimDownloader:
+    from ionolander.ingest.gssc import GsscGimDownloader
+
+    return CddisGimDownloader(fallback=GsscGimDownloader("igs"))
+
+
+register_source(SOURCE, _with_mirror)

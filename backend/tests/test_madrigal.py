@@ -242,3 +242,66 @@ def test_only_gridded_gps_files_are_vtec_maps():
 
 def test_source_is_registered_for_the_cli():
     assert isinstance(get_downloader("madrigal-mapgps"), MadrigalDownloader)
+
+
+# -- issue #25: day queries overlap ------------------------------------------------------------
+
+
+class Experiment:
+    def __init__(self, exp_id, start):
+        self.id = exp_id
+        self.startyear, self.startmonth, self.startday = start.year, start.month, start.day
+
+
+class Item:
+    def __init__(self, name, status="final", category="1", kindat=3500):
+        self.name, self.status, self.category, self.kindat = name, status, category, kindat
+
+
+class FakeMadrigalData:
+    """getExperiments returns every experiment overlapping the day, like the real server."""
+
+    def getExperiments(self, *args):  # noqa: N802 - Madrigal API name
+        return [Experiment(6, date(2015, 3, 16)), Experiment(7, date(2015, 3, 17))]
+
+    def getExperimentFiles(self, exp_id):  # noqa: N802 - Madrigal API name
+        day = {6: "16mar15/gps150316g", 7: "17mar15/gps150317g"}[exp_id]
+        return [
+            Item(f"/opt/exp/2015/gps/{day}.002"),
+            Item(f"/opt/exp/2015/gps/{day}.001", category="2"),
+        ]
+
+
+def test_listing_keeps_only_experiments_that_start_on_the_day():
+    from ionolander.ingest.madrigal import MadrigalWebClient
+
+    client = MadrigalWebClient()
+    client._data = FakeMadrigalData()
+    files = client.list_vtec_files(DAY)
+    assert [f.basename for f in files] == ["gps150317g.002"]
+    assert files[0].experiment_id == 7
+
+
+def test_experiments_without_dates_are_kept():
+    from ionolander.ingest.madrigal import experiment_starts_on
+
+    assert experiment_starts_on(object(), DAY)
+    assert not experiment_starts_on(Experiment(1, date(2015, 3, 16)), DAY)
+
+
+def test_downloader_prefers_the_file_named_for_the_day(tmp_path):
+    remotes = [
+        RemoteFile("/opt/exp/2015/gps/16mar15/gps150316g.003", "final", 3500, 6),
+        RemoteFile("/opt/exp/2015/gps/17mar15/gps150317g.001", "preliminary", 3500, 7),
+    ]
+    (entry,) = downloader(FakeClient(remotes)).download(DAY, RawArchive(tmp_path))
+    assert entry.filename == "gps150317g.001.hdf5"
+
+
+def test_madrigal_adapter_passes_the_contract(tmp_path):
+    from ionolander.ingest.adapter import check_adapter_contract
+
+    archive = RawArchive(tmp_path)
+    (entry,) = downloader(FakeClient(REMOTES)).download(DAY, archive)
+    ds = check_adapter_contract(MapGpsAdapter(), [archive.root / entry.path], archive)
+    assert ds.attrs["quality_flag"] == "final"

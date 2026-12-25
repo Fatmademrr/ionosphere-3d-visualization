@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "label": "threejs-ionolander",
+  "measuredAt": "2026-12-15T23:27:20.149Z",
+  "timeToFirstImageMs": 1179,
+  "frames": 600,
+  "warmupFrames": 60,
+  "fpsMean": 59.99839737168062,
+  "fpsMin": 43.85964911420755,
+  "frameIntervalMs": {
+    "mean": 16.66711185309097,
+    "median": 16.700000002980232,
+    "p95": 18.799999997019768,
+    "p99": 19.80000000447035,
+    "min": 10.600000001490116,
+    "max": 22.80000000447035
+  },
+  "renderMs": {
+    "mean": 14.297666666805744,
+    "median": 14.200000002980232,
+    "p95": 18.19999999552965,
+    "p99": 19.200000002980232,
+    "min": 9.399999998509884,
+    "max": 21.200000002980232
+  },
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "devicePixelRatio": 1,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)"
+  },
+  "page": {
+    "dataset": "storm-2024-05__observed__2.5x5",
+    "epoch": 80,
+    "layers": [
+      "vtec",
+      "volume",
+      "slice",
+      "modelHatch",
+      "coast",
+      "grid",
+      "night",
+      "station"
+    ],
+    "volumeShape": [
+      93,
+      73,
+      72
+    ],
+    "exaggeration": 4,
+    "canvas": [
+      1920,
+      1080
+    ]
+  }
+}

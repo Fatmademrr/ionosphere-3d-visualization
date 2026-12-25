@@ -1,0 +1,21 @@
+# Keep the build context small and free of data and secrets.
+.git
+.github
+.claude
+.playwright-mcp
+.venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/node_modules
+frontend/dist
+data/*
+!data/events.yaml
+docs
+.env
+.env.*
+!.env.example
+**/.DS_Store
